@@ -3,17 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type EndReport,
   type Feedback,
+  ReportLimitError,
   requestEndReport,
   requestFeedback,
   requestPickFollowUp,
 } from './api';
 import { useRecorder } from './audio/useRecorder';
 import { toMono16kWavBase64 } from './audio/wav';
-import {
-  localDoneWhenEmpty,
-  remainingFollowUpCandidates,
-  resolveQuestionById,
-} from './followUpPool';
+import { remainingFollowUpCandidates, resolveQuestionById } from './followUpPool';
 import {
   assembleSessionTrees,
   assessProfileFill,
@@ -31,9 +28,6 @@ import {
 import { completeAnswer, type SessionProgress, startProgress } from './sessionProgress';
 
 export type { ReviewStance, SessionPhase };
-
-/** Client soft timeout sits above the server 25 s coerce so hung fetches leave picking. */
-const CLIENT_PICK_TIMEOUT_MS = 30_000;
 
 export interface ProfileOption {
   profile: InterviewProfile;
@@ -59,6 +53,22 @@ export function useSession() {
   const [report, setReport] = useState<EndReport | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryDelay, setRetryDelay] = useState(0);
+  useEffect(() => {
+    if (!retryDelay) return;
+    const timer = setTimeout(() => setRetryDelay(0), retryDelay * 1000);
+    return () => clearTimeout(timer);
+  }, [retryDelay]);
+  const submittedAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (submittedAt.current === null || (phase !== 'ready' && phase !== 'report')) return;
+    console.info('[interview]', {
+      stage: phase === 'ready' ? 'next-question' : 'report',
+      elapsedMs: Math.round(performance.now() - submittedAt.current),
+    });
+    submittedAt.current = null;
+  }, [phase]);
+
   const reviewUrlRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -77,7 +87,9 @@ export function useSession() {
         setPhase('report');
       },
       (cause) => {
-        if (!controller.signal.aborted) setError(describe(cause));
+        if (controller.signal.aborted) return;
+        if (cause instanceof ReportLimitError) setRetryDelay(cause.retryAfter);
+        setError(describe(cause));
       },
     );
     return () => controller.abort();
@@ -134,6 +146,8 @@ export function useSession() {
     setError(null);
     setProgress(null);
     setReport(null);
+    setRetryDelay(0);
+    submittedAt.current = null;
     setActiveProfile(null);
     setPhase(phaseAfterEndSession());
     window.scrollTo(0, 0);
@@ -206,20 +220,23 @@ export function useSession() {
     async (blob: Blob) => {
       if (!tree || !question || !activeProfile || !progress || !cursor) return;
 
+      submittedAt.current = performance.now();
       setPhase('submitting');
       setError(null);
       cancelInFlight();
       const controller = new AbortController();
       abortRef.current = controller;
-      const pickSignal = AbortSignal.any([
-        controller.signal,
-        AbortSignal.timeout(CLIENT_PICK_TIMEOUT_MS),
-      ]);
 
       const prior = cursor;
 
       try {
+        const conversionStart = performance.now();
         const wavBase64 = await toMono16kWavBase64(blob);
+        console.info('[interview]', {
+          stage: 'conversion',
+          elapsedMs: Math.round(performance.now() - conversionStart),
+          base64Bytes: wavBase64.length,
+        });
         if (controller.signal.aborted) return;
 
         if (activeProfile.reportMode === 'perAttempt') {
@@ -231,25 +248,19 @@ export function useSession() {
         setPhase('picking');
 
         const candidates = remainingFollowUpCandidates(tree, [...prior.askedIds, question.id]);
-        const localDone = localDoneWhenEmpty(candidates);
-        const followUpsAsked = [...prior.askedIds, question.id].filter(
-          (id) => id !== tree.main.id,
-        ).length;
-
-        const pick =
-          localDone ??
-          (await requestPickFollowUp(
-            {
-              treeId: tree.id,
-              answeredQuestionId: question.id,
-              answeredQuestionText: question.text,
-              audioBase64: wavBase64,
-              candidates,
-              history: prior.history,
-              followUpsAsked,
-            },
-            pickSignal,
-          ));
+        const followUpsAsked = prior.questionIndex;
+        const pick = await requestPickFollowUp(
+          {
+            treeId: tree.id,
+            answeredQuestionId: question.id,
+            answeredQuestionText: question.text,
+            audioBase64: wavBase64,
+            candidates,
+            history: prior.history,
+            followUpsAsked,
+          },
+          controller.signal,
+        );
 
         if (controller.signal.aborted) return;
 
@@ -267,8 +278,9 @@ export function useSession() {
         setPhase(result.phase);
       } catch (cause) {
         if (controller.signal.aborted) return;
+        submittedAt.current = null;
         setError(describe(cause));
-        // Keep review audio so Practice can re-submit after a pick/network failure (021).
+        // Keep review audio if conversion or per-attempt feedback fails.
         setPhase(activeStance === 'practice' && reviewUrl ? 'reviewing' : 'ready');
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
@@ -347,6 +359,7 @@ export function useSession() {
     feedback,
     report,
     retryReport,
+    retryDelay,
     error,
     treeDone: phase === 'attemptFeedback',
     answers: progress?.answers ?? [],

@@ -1,7 +1,8 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { buildEndReport, ReportInputError } from './endReport.ts';
-import { BadGeminiResponseError, MissingApiKeyError, requestFeedback } from './gemini.ts';
+import { requestEndReport, ReportInputError } from './endReport.ts';
+import { BadGeminiResponseError, MissingApiKeyError, MODEL, requestFeedback } from './gemini.ts';
+import { GeminiLimitError, geminiLimits } from './geminiLimits.ts';
 import { mintLiveToken } from './interviewer.ts';
 import { requestPickFollowUp } from './pickFollowUp.ts';
 import type { PickerCandidate, PickerHistoryEntry } from './picker.ts';
@@ -9,7 +10,7 @@ import { BadSeniorityReportError, generateSeniorityReport, type TranscriptTurn }
 
 /**
  * The whole reason this server exists: it holds GEMINI_API_KEY so the browser never does
- * (ticket 004). Everything else here is a thin proxy — no transcoding, no persistence.
+ * (ticket 004). Everything else here is a thin proxy — no transcoding or disk storage.
  */
 
 /** Gemini's inline-audio ceiling is 20 MB for the whole request; leave room for the prompt. */
@@ -22,17 +23,14 @@ app.get('/api/health', (c) => c.json({ ok: true }));
 app.post('/api/end-report', async (c) => {
   const body: unknown = await c.req.json().catch(() => null);
   try {
-    return c.json(await buildEndReport(body));
+    return c.json(await requestEndReport(body, c.req.raw.signal));
   } catch (error) {
     if (error instanceof ReportInputError) return c.json({ error: error.message }, error.status);
     if (error instanceof MissingApiKeyError) return c.json({ error: error.message }, 500);
-    if (error instanceof Error && 'status' in error && error.status === 429) {
-      return c.json({
-        error: 'Gemini reached its request limit. Keep this page open to save your answers and retry when the limit resets.',
-      }, 429);
+    if (error instanceof GeminiLimitError) {
+      c.header('Retry-After', String(error.seconds));
+      return c.json({ error: error.message }, 429);
     }
-    console.error('[end-report]', error instanceof BadGeminiResponseError ? error.message :
-      error instanceof Error ? error.name : 'Unknown error');
     return c.json({ error: 'Could not build your report. Please try again.' }, 502);
   }
 });
@@ -58,10 +56,15 @@ app.post('/api/feedback', async (c) => {
   }
 
   try {
-    const feedback = await requestFeedback(question, audioBase64);
+    geminiLimits.check(MODEL);
+    const feedback = await requestFeedback(question, audioBase64, c.req.raw.signal);
     return c.json(feedback);
   } catch (error) {
-    console.error('[feedback] failed:', error);
+    const limit = error instanceof GeminiLimitError ? error : geminiLimits.record(MODEL, error);
+    if (limit) {
+      c.header('Retry-After', String(limit.seconds));
+      return c.json({ error: 'Gemini reached its request limit. Try again after the limit resets.' }, 429);
+    }
 
     if (error instanceof MissingApiKeyError) {
       return c.json({ error: error.message }, 500);
@@ -88,10 +91,10 @@ app.post('/api/pick-follow-up', async (c) => {
   }
 
   try {
-    const result = await requestPickFollowUp(parsed.request);
+    const result = await requestPickFollowUp(parsed.request, c.req.raw.signal);
     return c.json(result);
   } catch (error) {
-    console.error('[pick-follow-up] failed:', error);
+    if (c.req.raw.signal.aborted) return new Response(null, { status: 499 });
 
     if (error instanceof MissingApiKeyError) {
       return c.json({ error: error.message }, 500);

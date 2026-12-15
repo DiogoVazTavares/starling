@@ -38,7 +38,12 @@ export function SessionRun({ session }: { session: Session }) {
                   : `You submitted ${session.answers.length} answers. End reports are not available yet. Returning to start will discard your answers.`}
             </p>
             {error && (
-              <button type="button" className={CTA_RECORD} onClick={session.retryReport}>
+              <button
+                type="button"
+                className={CTA_RECORD}
+                disabled={session.retryDelay > 0}
+                onClick={session.retryReport}
+              >
                 Retry report
               </button>
             )}

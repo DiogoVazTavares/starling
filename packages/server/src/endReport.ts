@@ -1,4 +1,6 @@
 import { QUESTION_BANK } from '@starling/bank';
+import { geminiLimits } from './geminiLimits.ts';
+import { ReportCache, type Stage } from './reportCache.ts';
 import { z } from 'zod';
 import { BadGeminiResponseError, getClient, MODEL } from './gemini.ts';
 import {
@@ -28,15 +30,21 @@ type Part =
   | { type: 'audio'; data: string; mime_type: 'audio/wav' };
 type ScoreRequest = { instruction: string; input: Part[]; schema: z.ZodObject };
 
-async function score({ instruction, input, schema }: ScoreRequest): Promise<unknown> {
+async function score(
+  { instruction, input, schema }: ScoreRequest,
+  signal: AbortSignal,
+): Promise<unknown> {
   const format = z.toJSONSchema(schema, { io: 'input' });
   delete format.$schema;
-  const response = await getClient().interactions.create({
-    model: MODEL,
-    system_instruction: instruction,
-    input,
-    response_format: { type: 'text', mime_type: 'application/json', schema: format },
-  });
+  const response = await getClient().interactions.create(
+    {
+      model: MODEL,
+      system_instruction: instruction,
+      input,
+      response_format: { type: 'text', mime_type: 'application/json', schema: format },
+    },
+    { maxRetries: 0, signal },
+  );
   try {
     return JSON.parse(response.output_text ?? '');
   } catch {
@@ -95,7 +103,18 @@ function groupAnswers(body: unknown) {
   return [...groups.values()];
 }
 
-export async function buildEndReport(body: unknown, run = score) {
+const reports = new ReportCache(geminiLimits);
+
+export function requestEndReport(body: unknown, signal: AbortSignal) {
+  return buildEndReport(body, score, reports, signal);
+}
+
+export async function buildEndReport(
+  body: unknown,
+  run = score,
+  cache = reports,
+  session?: AbortSignal,
+) {
   const groups = groupAnswers(body);
   const technical = groups.filter((group) => group.category === 'technical');
   const seniority = groups.filter((group) => group.category === 'seniority');
@@ -107,13 +126,31 @@ export async function buildEndReport(body: unknown, run = score) {
     throw new ReportInputError('Too much audio for one report section.', 413);
   }
 
-  async function validated<T extends z.ZodObject>(schema: T, instruction: string, input: Part[]) {
-    const result = schema.safeParse(await run({ schema, instruction, input }));
-    if (!result.success) {
-      const paths = result.error.issues.map((issue) => issue.path.join('.'));
-      throw new BadGeminiResponseError('Invalid report fields: ' + paths.join(', '));
-    }
-    return result.data;
+  async function validated<T extends z.ZodObject>(
+    stage: Stage,
+    schema: T,
+    instruction: string,
+    input: Part[],
+  ) {
+    const value = await cache.get(
+      stage,
+      input,
+      async (signal) => {
+        const result = schema.safeParse(await run({ schema, instruction, input }, signal));
+        if (!result.success) throw new BadGeminiResponseError('Invalid report fields.');
+        if (stage === 'seniority') {
+          const scope = seniorityScore.parse(result.data);
+          if (
+            scope.questionBreakdown.length !== input.filter((part) => part.type === 'audio').length
+          ) {
+            throw new BadGeminiResponseError('Incomplete seniority breakdown.');
+          }
+        }
+        return result.data;
+      },
+      session,
+    );
+    return schema.parse(value);
   }
 
   const seniorityInput = seniority.flatMap((group) => group.input);
@@ -122,20 +159,15 @@ export async function buildEndReport(body: unknown, run = score) {
       technical.map(async ({ treeId, title, input }) => ({
         treeId,
         title,
-        ...(await validated(technicalScore, technicalPrompt, input)),
+        ...(await validated('technical', technicalScore, technicalPrompt, input)),
       })),
     ),
-    seniority.length ? validated(seniorityScore, seniorityPrompt, seniorityInput) : undefined,
+    seniority.length
+      ? validated('seniority', seniorityScore, seniorityPrompt, seniorityInput)
+      : undefined,
   ]);
-  if (
-    scope &&
-    scope.questionBreakdown.length !== seniorityInput.filter((part) => part.type === 'audio').length
-  ) {
-    throw new BadGeminiResponseError('Incomplete seniority breakdown.');
-  }
-
   const blocks = scores.map((item) => ({ category: 'technical', ...item }));
-  const summary = await validated(sessionSummary, summaryPrompt, [
+  const summary = await validated('summary', sessionSummary, summaryPrompt, [
     {
       type: 'text',
       text: JSON.stringify(

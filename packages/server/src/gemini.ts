@@ -34,24 +34,31 @@ export function getClient(): GoogleGenAI {
   return client;
 }
 
-export async function requestFeedback(question: string, wavBase64: string): Promise<Feedback> {
-  const interaction = await getClient().interactions.create({
-    model: MODEL,
-    system_instruction: SYSTEM_INSTRUCTION,
-    input: [
-      { type: 'text', text: buildPrompt(question) },
-      // Inline base64 — a short answer is far under the 20 MB inline limit (ticket 001).
-      { type: 'audio', data: wavBase64, mime_type: 'audio/wav' },
-    ],
-    // `response_format` carries the mime type itself. Do NOT also set `response_mime_type`:
-    // the API rejects that with "responseFormat must be set when responseMimeType is set",
-    // even though it is set. The SDK's own doc comment on the field claims the opposite.
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: feedbackSchema,
+export async function requestFeedback(
+  question: string,
+  wavBase64: string,
+  signal?: AbortSignal,
+): Promise<Feedback> {
+  const interaction = await getClient().interactions.create(
+    {
+      model: MODEL,
+      system_instruction: SYSTEM_INSTRUCTION,
+      input: [
+        { type: 'text', text: buildPrompt(question) },
+        // Inline base64 — a short answer is far under the 20 MB inline limit (ticket 001).
+        { type: 'audio', data: wavBase64, mime_type: 'audio/wav' },
+      ],
+      // `response_format` carries the mime type itself. Do NOT also set `response_mime_type`:
+      // the API rejects that with "responseFormat must be set when responseMimeType is set",
+      // even though it is set. The SDK's own doc comment on the field claims the opposite.
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: feedbackSchema,
+      },
     },
-  });
+    { signal, maxRetries: 0 },
+  );
 
   const text = interaction.output_text;
   if (!text) {
@@ -72,9 +79,12 @@ function parseFeedback(text: string): Feedback {
   try {
     value = JSON.parse(text);
   } catch (cause) {
-    throw new BadGeminiResponseError(`Gemini returned text that isn't JSON: ${text.slice(0, 200)}`, {
-      cause,
-    });
+    throw new BadGeminiResponseError(
+      `Gemini returned text that isn't JSON: ${text.slice(0, 200)}`,
+      {
+        cause,
+      },
+    );
   }
 
   if (typeof value !== 'object' || value === null) {

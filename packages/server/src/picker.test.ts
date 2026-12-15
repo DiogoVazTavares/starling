@@ -45,9 +45,11 @@ test('depth cap with required left picks first required by stable id sort', () =
   });
 });
 
-test('under the depth cap, remaining candidates go to the model', () => {
+test('only send open choices to the model', () => {
   assert.equal(resolveBeforeModel([optionalC], 0), null);
-  assert.equal(resolveBeforeModel([requiredA, optionalC], 1), null);
+  assert.equal(resolveBeforeModel([requiredA, optionalC], 0), null);
+  assert.equal(resolveBeforeModel([requiredA, optionalC], 1)?.next, requiredA.id);
+  assert.equal(resolveBeforeModel([requiredB, optionalC, requiredA], 0)?.next, requiredA.id);
 });
 
 test('model done while required remain overrides to first required by id', () => {
