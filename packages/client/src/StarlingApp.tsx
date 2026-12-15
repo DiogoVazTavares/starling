@@ -5,7 +5,6 @@ import { useSession } from './useSession';
 
 /**
  * Single-entry shell (ticket 020): brand wordmark only — no mode tabs.
- * Seniority Live stays in the tree but is not reachable from here.
  */
 export function StarlingApp() {
   const session = useSession();
