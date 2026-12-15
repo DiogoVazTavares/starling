@@ -189,7 +189,7 @@ test('missing or duplicate pins disable the profile and prevent starting', () =>
   }
 });
 
-test('each profile advertises its feedback mode', () => {
+test('each profile advertises its report mode', () => {
   assert.equal(
     formatProfileSummary(profileById('frontend-technical')),
     '1 seniority · 5 technical · end report',

@@ -155,29 +155,32 @@ export async function buildEndReport(
     return schema.parse(value);
   }
 
+  function scoreTrees<T extends z.ZodObject>(
+    trees: Group[],
+    category: 'behavioral' | 'technical',
+    schema: T,
+    prompt: string,
+  ) {
+    return Promise.all(
+      trees.map(async ({ treeId, title, input }) => ({
+        treeId,
+        title,
+        ...(await validated(category, schema, prompt, input)),
+      })),
+    );
+  }
+
   const seniorityInput = seniority.flatMap((group) => group.input);
-  const [stories, scores, scope] = await Promise.all([
-    Promise.all(
-      behavioral.map(async ({ treeId, title, input }) => ({
-        treeId,
-        title,
-        ...(await validated('behavioral', behavioralScore, behavioralPrompt, input)),
-      })),
-    ),
-    Promise.all(
-      technical.map(async ({ treeId, title, input }) => ({
-        treeId,
-        title,
-        ...(await validated('technical', technicalScore, technicalPrompt, input)),
-      })),
-    ),
+  const [behavioralScores, technicalScores, scope] = await Promise.all([
+    scoreTrees(behavioral, 'behavioral', behavioralScore, behavioralPrompt),
+    scoreTrees(technical, 'technical', technicalScore, technicalPrompt),
     seniority.length
       ? validated('seniority', seniorityScore, seniorityPrompt, seniorityInput)
       : undefined,
   ]);
   const blocks = [
-    ...stories.map((item) => ({ category: 'behavioral', ...item })),
-    ...scores.map((item) => ({ category: 'technical', ...item })),
+    ...behavioralScores.map((item) => ({ category: 'behavioral', ...item })),
+    ...technicalScores.map((item) => ({ category: 'technical', ...item })),
   ];
   const summary = await validated('summary', sessionSummary, summaryPrompt, [
     {
@@ -199,8 +202,8 @@ export async function buildEndReport(
   return {
     summary,
     deepDives: {
-      ...(stories.length > 0 && { behavioral: stories }),
-      ...(scores.length > 0 && { technical: scores }),
+      ...(behavioralScores.length > 0 && { behavioral: behavioralScores }),
+      ...(technicalScores.length > 0 && { technical: technicalScores }),
       ...(scope && { seniority: scope }),
     },
   };
