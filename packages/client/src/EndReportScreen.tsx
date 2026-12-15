@@ -84,17 +84,19 @@ export function EndReportScreen({
         <h2 className={styles['report__section-title']}>What to practice next</h2>
         <NextSteps items={summary.topFixIts} />
       </header>
-      {deepDives.technical?.length ? (
-        <section>
-          <h2>Technical</h2>
-          {deepDives.technical.map((tree) => (
-            <article key={tree.treeId}>
-              <h3>{tree.title}</h3>
-              <FeedbackPanel feedback={tree} />
-            </article>
-          ))}
-        </section>
-      ) : null}
+      {(['behavioral', 'technical'] as const).map((category) =>
+        deepDives[category]?.length ? (
+          <section key={category}>
+            <h2>{category === 'behavioral' ? 'Behavioral' : 'Technical'}</h2>
+            {deepDives[category].map((tree) => (
+              <article key={tree.treeId}>
+                <h3>{tree.title}</h3>
+                <FeedbackPanel feedback={tree} />
+              </article>
+            ))}
+          </section>
+        ) : null,
+      )}
       {deepDives.seniority && <SenioritySection dive={deepDives.seniority} />}
       <div className={styles.report__actions}>
         <button

@@ -49,12 +49,23 @@ test('report puts summary first, hides frame tags and omits absent categories', 
       fixIts: ['Explain DNS.'],
     },
   ];
+  const behavioral = ['Leading a team', 'Resolving conflict'].map((title) => ({
+    ...technical[0],
+    treeId: title,
+    title,
+    dimensions: [{ name: 'STAR structure', score: 3, note: 'Include the result.' }],
+  }));
+  assert.match(
+    render({ summary, deepDives: { behavioral, technical, seniority } }),
+    /Session headline.*Behavioral.*Leading a team.*STAR structure.*Resolving conflict.*Include the result.*Technical.*Seniority/s,
+  );
+  assert.doesNotMatch(render({ summary, deepDives: { behavioral, seniority } }), /Technical/);
   const html = render({ summary, deepDives: { technical, seniority } });
   assert.match(
     html,
     /Session headline.*Add examples.*Technical.*Loading a page.*Seniority.*Team.*Not shown.*Start another/s,
   );
-  assert.doesNotMatch(html, /Order-taker|frame-acceptance|notShown/);
+  assert.doesNotMatch(html, /Behavioral|Order-taker|frame-acceptance|notShown/);
   assert.doesNotMatch(render({ summary, deepDives: { technical } }), /Seniority/);
   assert.doesNotMatch(render({ summary, deepDives: { seniority } }), /Technical/);
 });

@@ -149,6 +149,7 @@ export interface SeniorityDive {
 export interface EndReport {
   summary: { headline: string; overallSummary: string; topFixIts: string[] };
   deepDives: {
+    behavioral?: (Feedback & { treeId: string; title: string })[];
     technical?: (Feedback & { treeId: string; title: string })[];
     seniority?: SeniorityDive;
   };

@@ -189,12 +189,13 @@ test('missing or duplicate pins disable the profile and prevent starting', () =>
   }
 });
 
-test('only Frontend technical advertises an available end report', () => {
+test('each profile advertises its report mode', () => {
   assert.equal(
     formatProfileSummary(profileById('frontend-technical')),
     '1 seniority · 5 technical · end report',
   );
   for (const id of ['culture-fit', 'full-senior-loop']) {
-    assert.match(formatProfileSummary(profileById(id)), /end report coming soon$/);
+    assert.match(formatProfileSummary(profileById(id)), /end report$/);
   }
+  assert.match(formatProfileSummary(profileById('behavioral-drill')), /feedback each attempt$/);
 });

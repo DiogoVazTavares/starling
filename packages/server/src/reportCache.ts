@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { MODEL } from './gemini.ts';
 import { GeminiLimits, httpStatus } from './geminiLimits.ts';
 
-export type Stage = 'technical' | 'seniority' | 'summary';
+export type Stage = 'behavioral' | 'technical' | 'seniority' | 'summary';
 const MAX_ENTRIES = 128;
 const RETENTION_MS = 24 * 60 * 60_000;
 
