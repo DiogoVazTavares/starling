@@ -74,22 +74,38 @@ const CATEGORY_LABEL: Record<InterviewCategory, string> = {
 
 /** Whether the bank can fill every slot; underfilled presets stay visible but disabled. */
 export function assessProfileFill(profile: InterviewProfile, bank: QuestionTree[]): ProfileFill {
-  const available = countByCategory(bank);
+  const plan = prepareProfile(profile, bank);
+  return plan.fillable ? { fillable: true } : plan;
+}
 
+/** Reserve pins before any random draw, including draws from earlier slots. */
+function prepareProfile(
+  profile: InterviewProfile,
+  bank: QuestionTree[],
+): { fillable: true; available: Map<string, QuestionTree> } | { fillable: false; reason: string } {
+  const available = new Map(bank.map((tree) => [tree.id, tree]));
+  const required = new Map<InterviewCategory, number>();
   for (const slot of profile.slots) {
     if (slot.type === 'pinned') {
       for (const id of slot.treeIds) {
-        if (!bank.some((tree) => tree.id === id)) {
+        if (!available.delete(id)) {
+          if (bank.some((tree) => tree.id === id)) {
+            return { fillable: false, reason: `Duplicate pinned tree ${id}` };
+          }
           return { fillable: false, reason: `Missing pinned tree ${id}` };
         }
       }
       continue;
     }
 
-    const have = available[slot.category] ?? 0;
-    if (have < slot.count) {
-      const need = slot.count - have;
-      const noun = CATEGORY_LABEL[slot.category];
+    required.set(slot.category, (required.get(slot.category) ?? 0) + slot.count);
+  }
+
+  const counts = countByCategory([...available.values()]);
+  for (const [category, count] of required) {
+    const need = count - (counts[category] ?? 0);
+    if (need > 0) {
+      const noun = CATEGORY_LABEL[category];
       return {
         fillable: false,
         reason: `Needs ${need} more ${noun} tree${need === 1 ? '' : 's'}`,
@@ -97,7 +113,7 @@ export function assessProfileFill(profile: InterviewProfile, bank: QuestionTree[
     }
   }
 
-  return { fillable: true };
+  return { fillable: true, available };
 }
 
 /**
@@ -109,13 +125,13 @@ export function assembleSessionTrees(
   bank: QuestionTree[],
   options: AssembleOptions = {},
 ): QuestionTree[] {
-  const fill = assessProfileFill(profile, bank);
+  const fill = prepareProfile(profile, bank);
   if (!fill.fillable) {
     throw new Error(`Profile ${profile.id} cannot fill: ${fill.reason}`);
   }
 
   const random = options.random ?? Math.random;
-  const used = new Set<string>();
+  const { available } = fill;
   const result: QuestionTree[] = [];
 
   if (profile.treePick === 'userOptional' && options.treeId) {
@@ -131,23 +147,19 @@ export function assembleSessionTrees(
       for (const id of slot.treeIds) {
         const pinned = bank.find((tree) => tree.id === id);
         if (!pinned) throw new Error(`Missing pinned tree ${id}`);
-        if (used.has(pinned.id)) {
-          throw new Error(`Pinned tree ${id} already used in session`);
-        }
-        used.add(pinned.id);
         result.push(pinned);
       }
       continue;
     }
 
-    const pool = bank.filter((tree) => tree.category === slot.category && !used.has(tree.id));
+    const pool = [...available.values()].filter((tree) => tree.category === slot.category);
     for (let i = 0; i < slot.count; i++) {
       if (pool.length === 0) {
         throw new Error(`Profile ${profile.id} cannot fill: empty ${slot.category} pool`);
       }
       const index = Math.floor(random() * pool.length);
       const [chosen] = pool.splice(index, 1);
-      used.add(chosen.id);
+      available.delete(chosen.id);
       result.push(chosen);
     }
   }
@@ -173,7 +185,8 @@ export function formatProfileSummary(profile: InterviewProfile): string {
       parts.push(`${slot.treeIds.length} pinned`);
     }
   }
-  const report = profile.reportMode === 'perAttempt' ? 'feedback each attempt' : 'end report';
+  const report =
+    profile.reportMode === 'perAttempt' ? 'feedback each attempt' : 'end report coming soon';
   return `${parts.join(' · ')} · ${report}`;
 }
 

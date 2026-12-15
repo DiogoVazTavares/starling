@@ -12,6 +12,28 @@ type Session = ReturnType<typeof useSession>;
 export function SessionRun({ session }: { session: Session }) {
   const { phase, question, progressChrome, reviewUrl, feedback, error, treeDone } = session;
 
+  if (phase === 'finishing' || phase === 'analyzing') {
+    return (
+      <main className={styles.practice}>
+        <h1 className={styles.practice__question}>Session complete</h1>
+        <section className={styles.practice__step}>
+          <div className={styles['practice__step-inner']}>
+            <p className={styles.practice__hint} aria-live="polite">
+              {phase === 'finishing'
+                ? 'Finishing your session…'
+                : `You submitted ${session.answers.length} answers. End reports are not available yet. Returning to start will discard your answers.`}
+            </p>
+            {phase === 'analyzing' && (
+              <button type="button" className={CTA_SECONDARY} onClick={session.backToStart}>
+                Back to start
+              </button>
+            )}
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   if (!question || !progressChrome) return null;
 
   function confirmEnd() {
@@ -57,7 +79,9 @@ export function SessionRun({ session }: { session: Session }) {
                 Re-record
               </button>
               <button type="button" className={CTA_RECORD} onClick={session.submitReview}>
-                Submit for feedback
+                {session.activeProfile?.reportMode === 'endReport'
+                  ? 'Submit answer'
+                  : 'Submit for feedback'}
               </button>
             </div>
           </div>
@@ -92,15 +116,6 @@ export function SessionRun({ session }: { session: Session }) {
                 Back to start
               </button>
             </div>
-          </div>
-        )}
-
-        {phase === 'finishing' && (
-          <div className={styles['practice__step-inner']}>
-            <p className={styles.practice__hint}>Session complete.</p>
-            <button type="button" className={CTA_SECONDARY} onClick={session.backToStart}>
-              Back to start
-            </button>
           </div>
         )}
       </section>

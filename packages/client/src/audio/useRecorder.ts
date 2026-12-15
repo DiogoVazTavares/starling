@@ -11,7 +11,7 @@ export interface Recorder {
   status: RecorderStatus;
   /** Seconds recorded so far, so the user can feel the length of their answer. */
   elapsedSeconds: number;
-  start: () => Promise<void>;
+  start: (signal?: AbortSignal) => Promise<void>;
   stop: () => Promise<Blob>;
 }
 
@@ -40,8 +40,12 @@ export function useRecorder(): Recorder {
     };
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (signal?: AbortSignal) => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (signal?.aborted) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
     const recorder = new MediaRecorder(stream);
     recorderRef.current = recorder;
     setElapsedSeconds(0);

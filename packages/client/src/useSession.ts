@@ -1,4 +1,4 @@
-import { QUESTION_BANK, type Question, type QuestionTree } from '@starling/bank';
+import { QUESTION_BANK, type Question } from '@starling/bank';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Feedback, requestFeedback, requestPickFollowUp } from './api';
 import { useRecorder } from './audio/useRecorder';
@@ -16,18 +16,12 @@ import {
 } from './profiles';
 import {
   formatProgressChrome,
-  nextPhaseAfterPick,
   nextPhaseAfterStop,
   phaseAfterEndSession,
   type ReviewStance,
   type SessionPhase,
 } from './sessionPhases';
-import {
-  advanceToQuestion,
-  initialTreeCursor,
-  recordAnswered,
-  type TreeCursor,
-} from './treeCursor';
+import { completeAnswer, type SessionProgress, startProgress } from './sessionProgress';
 
 export type { ReviewStance, SessionPhase };
 
@@ -50,18 +44,19 @@ export function useSession() {
   const [profileId, setProfileId] = useState('behavioral-drill');
   const [stance, setStance] = useState<ReviewStance>('practice');
   const [pickedTreeId, setPickedTreeId] = useState<string | 'random'>('random');
-  const [sessionTrees, setSessionTrees] = useState<QuestionTree[]>([]);
-  const [treeIndex, setTreeIndex] = useState(0);
-  const [cursor, setCursor] = useState<TreeCursor | null>(null);
+  const [progress, setProgress] = useState<SessionProgress | null>(null);
   const [activeProfile, setActiveProfile] = useState<InterviewProfile | null>(null);
   const [activeStance, setActiveStance] = useState<ReviewStance>('practice');
   const [reviewBlob, setReviewBlob] = useState<Blob | null>(null);
   const [reviewUrl, setReviewUrl] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [treeDone, setTreeDone] = useState(false);
   const reviewUrlRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (phase === 'finishing') setPhase('analyzing');
+  }, [phase]);
 
   useEffect(() => {
     reviewUrlRef.current = reviewUrl;
@@ -97,11 +92,6 @@ export function useSession() {
     abortRef.current = null;
   }, []);
 
-  const resetTreeCursor = useCallback((tree: QuestionTree) => {
-    setCursor(initialTreeCursor(tree));
-    setTreeDone(false);
-  }, []);
-
   const resetToStart = useCallback(() => {
     cancelInFlight();
     if (recorder.status === 'recording') {
@@ -112,11 +102,8 @@ export function useSession() {
     clearReview();
     setFeedback(null);
     setError(null);
-    setSessionTrees([]);
-    setTreeIndex(0);
-    setCursor(null);
+    setProgress(null);
     setActiveProfile(null);
-    setTreeDone(false);
     setPhase(phaseAfterEndSession());
   }, [cancelInFlight, clearReview, recorder]);
 
@@ -136,9 +123,7 @@ export function useSession() {
       });
       setActiveProfile(selectedProfile);
       setActiveStance(stance);
-      setSessionTrees(trees);
-      setTreeIndex(0);
-      resetTreeCursor(trees[0]);
+      setProgress(startProgress(trees));
       setFeedback(null);
       setError(null);
       clearReview();
@@ -146,17 +131,18 @@ export function useSession() {
     } catch (cause) {
       setError(describe(cause));
     }
-  }, [selectedProfile, stance, pickedTreeId, clearReview, resetTreeCursor]);
+  }, [selectedProfile, stance, pickedTreeId, clearReview]);
 
-  const tree = sessionTrees[treeIndex] ?? null;
+  const tree = progress?.trees[progress.treeIndex] ?? null;
+  const cursor = progress?.cursor;
   const question: Question | null =
     tree && cursor ? resolveQuestionById(tree, cursor.questionId) : null;
 
   const progressChrome =
-    tree && cursor && sessionTrees.length > 0
+    tree && cursor && progress
       ? formatProgressChrome({
-          treeIndex,
-          treeCount: sessionTrees.length,
+          treeIndex: progress.treeIndex,
+          treeCount: progress.trees.length,
           category: tree.category,
           questionIndex: cursor.questionIndex,
         })
@@ -166,11 +152,15 @@ export function useSession() {
     setError(null);
     setFeedback(null);
     clearReview();
-    setTreeDone(false);
+    cancelInFlight();
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
-      await recorder.start();
+      await recorder.start(controller.signal);
+      if (controller.signal.aborted) return;
       setPhase('recording');
     } catch (cause) {
+      if (controller.signal.aborted) return;
       setPhase('ready');
       setError(
         cause instanceof DOMException && cause.name === 'NotAllowedError'
@@ -178,69 +168,11 @@ export function useSession() {
           : describe(cause),
       );
     }
-  }, [recorder, clearReview]);
-
-  const finishTreeOrSession = useCallback(
-    (profile: InterviewProfile, trees: QuestionTree[], currentTreeIndex: number) => {
-      const nextTree = currentTreeIndex + 1;
-      if (nextTree < trees.length) {
-        setTreeIndex(nextTree);
-        resetTreeCursor(trees[nextTree]);
-        setFeedback(null);
-        setPhase('ready');
-        return;
-      }
-
-      if (profile.reportMode === 'perAttempt') {
-        setTreeDone(true);
-        setPhase('attemptFeedback');
-        return;
-      }
-
-      setPhase('finishing');
-    },
-    [resetTreeCursor],
-  );
-
-  const applyPickResult = useCallback(
-    (
-      profile: InterviewProfile,
-      trees: QuestionTree[],
-      currentTree: QuestionTree,
-      currentTreeIndex: number,
-      answered: Question,
-      prior: TreeCursor,
-      next: string,
-      candidates: Question[],
-    ) => {
-      if (nextPhaseAfterPick(next) === 'treeDone') {
-        setCursor(recordAnswered(prior, answered));
-        finishTreeOrSession(profile, trees, currentTreeIndex);
-        return;
-      }
-
-      const nextQuestion =
-        resolveQuestionById(currentTree, next) ??
-        resolveQuestionById(currentTree, firstCandidateId(candidates) ?? '') ??
-        null;
-
-      if (!nextQuestion) {
-        setCursor(recordAnswered(prior, answered));
-        finishTreeOrSession(profile, trees, currentTreeIndex);
-        return;
-      }
-
-      setCursor(advanceToQuestion(prior, answered, nextQuestion));
-      setFeedback(null);
-      setTreeDone(false);
-      setPhase('ready');
-    },
-    [finishTreeOrSession],
-  );
+  }, [recorder, clearReview, cancelInFlight]);
 
   const submitBlob = useCallback(
     async (blob: Blob) => {
-      if (!tree || !question || !activeProfile || !cursor) return;
+      if (!tree || !question || !activeProfile || !progress || !cursor) return;
 
       setPhase('submitting');
       setError(null);
@@ -256,9 +188,11 @@ export function useSession() {
 
       try {
         const wavBase64 = await toMono16kWavBase64(blob);
+        if (controller.signal.aborted) return;
 
         if (activeProfile.reportMode === 'perAttempt') {
           const result = await requestFeedback(question.text, wavBase64, controller.signal);
+          if (controller.signal.aborted) return;
           setFeedback(result);
         }
 
@@ -288,16 +222,17 @@ export function useSession() {
         if (controller.signal.aborted) return;
 
         clearReview();
-        applyPickResult(
-          activeProfile,
-          sessionTrees,
-          tree,
-          treeIndex,
+        const result = completeAnswer(
+          progress,
+          activeProfile.reportMode,
           question,
-          prior,
+          wavBase64,
           pick.next,
           candidates,
         );
+        setProgress(result.progress);
+        if (result.phase === 'ready') setFeedback(null);
+        setPhase(result.phase);
       } catch (cause) {
         if (controller.signal.aborted) return;
         setError(describe(cause));
@@ -312,19 +247,19 @@ export function useSession() {
       question,
       activeProfile,
       activeStance,
-      sessionTrees,
-      treeIndex,
+      progress,
       cursor,
       reviewUrl,
       cancelInFlight,
       clearReview,
-      applyPickResult,
     ],
   );
 
   const stopRecording = useCallback(async () => {
+    const signal = abortRef.current?.signal;
     try {
       const blob = await recorder.stop();
+      if (signal?.aborted) return;
       const next = nextPhaseAfterStop(activeStance);
       if (next === 'reviewing') {
         setReviewBlob(blob);
@@ -335,6 +270,7 @@ export function useSession() {
       setReviewBlob(blob);
       await submitBlob(blob);
     } catch (cause) {
+      if (signal?.aborted) return;
       setError(describe(cause));
       setPhase('ready');
     }
@@ -353,10 +289,10 @@ export function useSession() {
     if (!tree) return;
     setFeedback(null);
     setError(null);
-    resetTreeCursor(tree);
+    setProgress(startProgress([tree]));
     clearReview();
     setPhase('ready');
-  }, [clearReview, resetTreeCursor, tree]);
+  }, [clearReview, tree]);
 
   const endSession = useCallback(() => {
     resetToStart();
@@ -378,7 +314,8 @@ export function useSession() {
     reviewUrl,
     feedback,
     error,
-    treeDone,
+    treeDone: phase === 'attemptFeedback',
+    answers: progress?.answers ?? [],
     elapsedSeconds: recorder.elapsedSeconds,
     activeProfile,
     startSession,
@@ -394,9 +331,4 @@ export function useSession() {
 
 function describe(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
-}
-
-function firstCandidateId(candidates: readonly Question[]): string | undefined {
-  if (candidates.length === 0) return undefined;
-  return [...candidates].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0]?.id;
 }
