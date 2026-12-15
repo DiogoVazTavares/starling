@@ -5,13 +5,13 @@ import { GeminiLimitError as ReportLimitError } from './geminiLimits.ts';
 import { ReportCache } from './reportCache.ts';
 import { buildEndReport, ReportInputError } from './endReport.ts';
 import { BadGeminiResponseError } from './gemini.ts';
-import { seniorityScore, sessionSummary, technicalScore } from './reportRubric.ts';
+import { behavioralScore, seniorityScore, sessionSummary, technicalScore } from './reportRubric.ts';
 
 const technical = QUESTION_BANK.filter((tree) => tree.category === 'technical');
 const seniority = QUESTION_BANK.filter((tree) => tree.category === 'seniority');
 
 function answers(tree: QuestionTree) {
-  return [tree.main, tree.followUps[0]].map((question) => ({
+  return [tree.main, ...tree.followUps.slice(0, 1)].map((question) => ({
     treeId: tree.id,
     questionId: question.id,
     audioBase64: 'audio-' + question.id,
@@ -106,6 +106,90 @@ test('Frontend technical scores each topic separately and summarizes only comple
   assert.deepEqual(
     report.deepDives.technical?.map((row) => row.treeId),
     technical.map((tree) => tree.id),
+  );
+});
+
+const behavioral = QUESTION_BANK.filter((tree) => tree.category === 'behavioral');
+const story = {
+  ...score,
+  dimensions: ['STAR structure', 'Specificity & ownership', 'Relevance', 'Delivery'].map(
+    (name) => ({ name, score: 4, note: 'Clear example.' }),
+  ),
+};
+
+for (const [profile, seniorCount, techCount, storyCount] of [
+  ['Culture-fit screen', 1, 0, 5],
+  ['Full senior loop', 2, 3, 3],
+] as const) {
+  test(`${profile} scores each story separately before the summary`, async () => {
+    const seniors = seniority.slice(0, seniorCount);
+    const topics = technical.slice(0, techCount);
+    const stories = behavioral.slice(0, storyCount);
+    assert.equal(stories.length, storyCount);
+    const trees = [...seniors, ...topics, ...stories];
+    const expected = stories.map((tree) => ({ treeId: tree.id, title: tree.main.text, ...story }));
+    const seniorScore = {
+      ...scope,
+      questionBreakdown: seniors.flatMap(() => scope.questionBreakdown),
+    };
+    let completed = 0;
+    const report = await buildEndReport(
+      { answers: trees.flatMap(answers) },
+      async ({ schema, input }) => {
+        if (schema === sessionSummary) {
+          assert.equal(completed, 1 + techCount + storyCount);
+          assert.equal(input.length, 1);
+          const [part] = input;
+          assert.equal(part.type, 'text');
+          assert.deepEqual(JSON.parse(part.text), [
+            ...expected.map((item) => ({ category: 'behavioral', ...item })),
+            ...topics.map((tree) => ({
+              category: 'technical',
+              treeId: tree.id,
+              title: tree.main.text,
+              ...score,
+            })),
+            {
+              category: 'seniority',
+              trees: seniors.map((tree) => ({ treeId: tree.id, title: tree.main.text })),
+              ...seniorScore,
+            },
+          ]);
+          return summary;
+        }
+        completed++;
+        if (schema === seniorityScore) return seniorScore;
+        if (schema === technicalScore) return score;
+        assert.equal(schema, behavioralScore);
+        const audio = input.filter((part) => part.type === 'audio').map((part) => part.data);
+        const tree = stories.find((item) => audio[0] === 'audio-' + item.main.id);
+        assert.ok(tree);
+        assert.deepEqual(
+          audio,
+          answers(tree).map((answer) => answer.audioBase64),
+        );
+        return story;
+      },
+      new ReportCache(),
+    );
+    assert.deepEqual(report.summary, summary);
+    assert.deepEqual(report.deepDives.behavioral, expected);
+    assert.deepEqual(report.deepDives.seniority, seniorScore);
+    assert.equal(report.deepDives.technical?.length, techCount || undefined);
+  });
+}
+
+test('rejects technical dimensions for a behavioral tree before summary', async () => {
+  await assert.rejects(
+    buildEndReport(
+      { answers: answers(behavioral[0]) },
+      async ({ schema }) => {
+        assert.equal(schema, behavioralScore);
+        return score;
+      },
+      new ReportCache(),
+    ),
+    BadGeminiResponseError,
   );
 });
 

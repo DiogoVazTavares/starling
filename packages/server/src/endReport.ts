@@ -1,9 +1,11 @@
-import { QUESTION_BANK } from '@starling/bank';
+import { type InterviewCategory, QUESTION_BANK } from '@starling/bank';
 import { geminiLimits } from './geminiLimits.ts';
 import { ReportCache, type Stage } from './reportCache.ts';
 import { z } from 'zod';
 import { BadGeminiResponseError, getClient, MODEL } from './gemini.ts';
 import {
+  behavioralPrompt,
+  behavioralScore,
   seniorityPrompt,
   seniorityScore,
   sessionSummary,
@@ -64,7 +66,7 @@ export class ReportInputError extends Error {
 type Group = {
   treeId: string;
   title: string;
-  category: 'technical' | 'seniority';
+  category: InterviewCategory;
   input: Part[];
   audioSize: number;
 };
@@ -76,8 +78,7 @@ function groupAnswers(body: unknown) {
   const seen = new Set<string>();
   for (const [index, { treeId, questionId, audioBase64 }] of parsed.data.answers.entries()) {
     const tree = QUESTION_BANK.find((item) => item.id === treeId);
-    if (!tree || tree.category === 'behavioral')
-      throw new ReportInputError('Invalid report topic.');
+    if (!tree) throw new ReportInputError('Invalid report topic.');
     const question = [tree.main, ...tree.followUps].find((item) => item.id === questionId);
     if (!question || seen.has(questionId) || (!groups.has(treeId) && question !== tree.main)) {
       throw new ReportInputError('Invalid question sequence.');
@@ -116,11 +117,12 @@ export async function buildEndReport(
   session?: AbortSignal,
 ) {
   const groups = groupAnswers(body);
+  const behavioral = groups.filter((group) => group.category === 'behavioral');
   const technical = groups.filter((group) => group.category === 'technical');
   const seniority = groups.filter((group) => group.category === 'seniority');
   // Apply the inline limit to each Gemini call, not the combined session upload.
   if (
-    technical.some((group) => group.audioSize > MAX_AUDIO_BASE64_CHARS) ||
+    [...technical, ...behavioral].some((group) => group.audioSize > MAX_AUDIO_BASE64_CHARS) ||
     seniority.reduce((sum, group) => sum + group.audioSize, 0) > MAX_AUDIO_BASE64_CHARS
   ) {
     throw new ReportInputError('Too much audio for one report section.', 413);
@@ -154,7 +156,14 @@ export async function buildEndReport(
   }
 
   const seniorityInput = seniority.flatMap((group) => group.input);
-  const [scores, scope] = await Promise.all([
+  const [stories, scores, scope] = await Promise.all([
+    Promise.all(
+      behavioral.map(async ({ treeId, title, input }) => ({
+        treeId,
+        title,
+        ...(await validated('behavioral', behavioralScore, behavioralPrompt, input)),
+      })),
+    ),
     Promise.all(
       technical.map(async ({ treeId, title, input }) => ({
         treeId,
@@ -166,7 +175,10 @@ export async function buildEndReport(
       ? validated('seniority', seniorityScore, seniorityPrompt, seniorityInput)
       : undefined,
   ]);
-  const blocks = scores.map((item) => ({ category: 'technical', ...item }));
+  const blocks = [
+    ...stories.map((item) => ({ category: 'behavioral', ...item })),
+    ...scores.map((item) => ({ category: 'technical', ...item })),
+  ];
   const summary = await validated('summary', sessionSummary, summaryPrompt, [
     {
       type: 'text',
@@ -187,6 +199,7 @@ export async function buildEndReport(
   return {
     summary,
     deepDives: {
+      ...(stories.length > 0 && { behavioral: stories }),
       ...(scores.length > 0 && { technical: scores }),
       ...(scope && { seniority: scope }),
     },
