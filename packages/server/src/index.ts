@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
+import { buildEndReport, ReportInputError } from './endReport.ts';
 import { BadGeminiResponseError, MissingApiKeyError, requestFeedback } from './gemini.ts';
 import { mintLiveToken } from './interviewer.ts';
 import { requestPickFollowUp } from './pickFollowUp.ts';
@@ -17,6 +18,24 @@ const MAX_AUDIO_BASE64_CHARS = 18 * 1024 * 1024;
 const app = new Hono();
 
 app.get('/api/health', (c) => c.json({ ok: true }));
+
+app.post('/api/end-report', async (c) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  try {
+    return c.json(await buildEndReport(body));
+  } catch (error) {
+    if (error instanceof ReportInputError) return c.json({ error: error.message }, error.status);
+    if (error instanceof MissingApiKeyError) return c.json({ error: error.message }, 500);
+    if (error instanceof Error && 'status' in error && error.status === 429) {
+      return c.json({
+        error: 'Gemini reached its request limit. Keep this page open to save your answers and retry when the limit resets.',
+      }, 429);
+    }
+    console.error('[end-report]', error instanceof BadGeminiResponseError ? error.message :
+      error instanceof Error ? error.name : 'Unknown error');
+    return c.json({ error: 'Could not build your report. Please try again.' }, 502);
+  }
+});
 
 app.post('/api/feedback', async (c) => {
   let body: unknown;

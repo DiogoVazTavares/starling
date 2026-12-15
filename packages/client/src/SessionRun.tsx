@@ -1,5 +1,7 @@
 import styles from './App.module.css';
+import { EndReportScreen } from './EndReportScreen';
 import { FeedbackPanel } from './FeedbackPanel';
+import { hasEndReport } from './profiles';
 import { formatDuration } from './sessionPhases';
 import type { useSession } from './useSession';
 
@@ -12,7 +14,17 @@ type Session = ReturnType<typeof useSession>;
 export function SessionRun({ session }: { session: Session }) {
   const { phase, question, progressChrome, reviewUrl, feedback, error, treeDone } = session;
 
+  if (phase === 'report' && session.report) {
+    return <EndReportScreen report={session.report} onStartAnother={session.backToStart} />;
+  }
+
+  function confirmEnd() {
+    const leave = window.confirm('End this session? Your progress will be discarded.');
+    if (leave) session.endSession();
+  }
+
   if (phase === 'finishing' || phase === 'analyzing') {
+    const buildingReport = hasEndReport(session.activeProfile);
     return (
       <main className={styles.practice}>
         <h1 className={styles.practice__question}>Session complete</h1>
@@ -21,10 +33,21 @@ export function SessionRun({ session }: { session: Session }) {
             <p className={styles.practice__hint} aria-live="polite">
               {phase === 'finishing'
                 ? 'Finishing your session…'
-                : `You submitted ${session.answers.length} answers. End reports are not available yet. Returning to start will discard your answers.`}
+                : buildingReport
+                  ? (error ?? 'Building your report… This can take a few minutes.')
+                  : `You submitted ${session.answers.length} answers. End reports are not available yet. Returning to start will discard your answers.`}
             </p>
+            {error && (
+              <button type="button" className={CTA_RECORD} onClick={session.retryReport}>
+                Retry report
+              </button>
+            )}
             {phase === 'analyzing' && (
-              <button type="button" className={CTA_SECONDARY} onClick={session.backToStart}>
+              <button
+                type="button"
+                className={CTA_SECONDARY}
+                onClick={buildingReport ? confirmEnd : session.backToStart}
+              >
                 Back to start
               </button>
             )}
@@ -35,11 +58,6 @@ export function SessionRun({ session }: { session: Session }) {
   }
 
   if (!question || !progressChrome) return null;
-
-  function confirmEnd() {
-    const leave = window.confirm('End this session? Your progress will be discarded.');
-    if (leave) session.endSession();
-  }
 
   return (
     <main className={styles.practice}>

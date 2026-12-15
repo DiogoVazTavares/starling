@@ -175,6 +175,10 @@ function countByCategory(bank: QuestionTree[]): Partial<Record<InterviewCategory
   return counts;
 }
 
+export function hasEndReport(profile: InterviewProfile | null): boolean {
+  return profile?.id === 'frontend-technical';
+}
+
 /** Compact subtitle under each profile on the start screen. */
 export function formatProfileSummary(profile: InterviewProfile): string {
   const parts: string[] = [];
@@ -186,7 +190,11 @@ export function formatProfileSummary(profile: InterviewProfile): string {
     }
   }
   const report =
-    profile.reportMode === 'perAttempt' ? 'feedback each attempt' : 'end report coming soon';
+    profile.reportMode === 'perAttempt'
+      ? 'feedback each attempt'
+      : hasEndReport(profile)
+        ? 'end report'
+        : 'end report coming soon';
   return `${parts.join(' · ')} · ${report}`;
 }
 

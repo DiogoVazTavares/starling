@@ -1,6 +1,12 @@
 import { QUESTION_BANK, type Question } from '@starling/bank';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Feedback, requestFeedback, requestPickFollowUp } from './api';
+import {
+  type EndReport,
+  type Feedback,
+  requestEndReport,
+  requestFeedback,
+  requestPickFollowUp,
+} from './api';
 import { useRecorder } from './audio/useRecorder';
 import { toMono16kWavBase64 } from './audio/wav';
 import {
@@ -11,6 +17,7 @@ import {
 import {
   assembleSessionTrees,
   assessProfileFill,
+  hasEndReport,
   INTERVIEW_PROFILES,
   type InterviewProfile,
 } from './profiles';
@@ -49,6 +56,7 @@ export function useSession() {
   const [activeStance, setActiveStance] = useState<ReviewStance>('practice');
   const [reviewBlob, setReviewBlob] = useState<Blob | null>(null);
   const [reviewUrl, setReviewUrl] = useState<string | null>(null);
+  const [report, setReport] = useState<EndReport | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reviewUrlRef = useRef<string | null>(null);
@@ -57,6 +65,28 @@ export function useSession() {
   useEffect(() => {
     if (phase === 'finishing') setPhase('analyzing');
   }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'analyzing' || !hasEndReport(activeProfile) || !progress) return;
+    const controller = new AbortController();
+    requestEndReport(progress.answers, controller.signal).then(
+      (result) => {
+        if (controller.signal.aborted) return;
+        setReport(result);
+        setProgress(null);
+        setPhase('report');
+      },
+      (cause) => {
+        if (!controller.signal.aborted) setError(describe(cause));
+      },
+    );
+    return () => controller.abort();
+  }, [phase, activeProfile, progress]);
+
+  function retryReport() {
+    setError(null);
+    setPhase('finishing');
+  }
 
   useEffect(() => {
     reviewUrlRef.current = reviewUrl;
@@ -103,8 +133,10 @@ export function useSession() {
     setFeedback(null);
     setError(null);
     setProgress(null);
+    setReport(null);
     setActiveProfile(null);
     setPhase(phaseAfterEndSession());
+    window.scrollTo(0, 0);
   }, [cancelInFlight, clearReview, recorder]);
 
   const startSession = useCallback(() => {
@@ -313,6 +345,8 @@ export function useSession() {
     progressChrome,
     reviewUrl,
     feedback,
+    report,
+    retryReport,
     error,
     treeDone: phase === 'attemptFeedback',
     answers: progress?.answers ?? [],
