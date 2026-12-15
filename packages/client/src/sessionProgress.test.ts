@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUESTION_BANK } from '@starling/bank';
+import { type PickFollowUpRequest, requestPickFollowUp } from './api.ts';
+import { remainingFollowUpCandidates, resolveQuestionById } from './followUpPool.ts';
 import { assembleSessionTrees, INTERVIEW_PROFILES } from './profiles.ts';
 import { formatProgressChrome } from './sessionPhases.ts';
 import { completeAnswer, startProgress } from './sessionProgress.ts';
@@ -82,4 +84,72 @@ test('drill completion shows feedback without keeping report audio', () => {
   );
   assert.equal(result.phase, 'attemptFeedback');
   assert.deepEqual(result.progress.answers, []);
+});
+
+test('Frontend technical requests only open choices and keeps every required answer', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body: PickFollowUpRequest = JSON.parse(String(init.body));
+    assert.equal(body.followUpsAsked, 0);
+    const next = body.candidates.find((q) => !q.required);
+    assert.ok(next);
+    return Response.json({ next: next.id });
+  });
+  const profile = INTERVIEW_PROFILES.find((p) => p.id === 'frontend-technical');
+  assert.ok(profile);
+  const trees = assembleSessionTrees(profile, QUESTION_BANK, { random: () => 0 });
+  let progress = startProgress(trees);
+  for (let i = 0; i < 18; i++) {
+    const { cursor, treeIndex } = progress;
+    const tree = trees[treeIndex];
+    const question = resolveQuestionById(tree, cursor.questionId);
+    assert.ok(question);
+    const candidates = remainingFollowUpCandidates(tree, [...cursor.askedIds, question.id]);
+    const pick = await requestPickFollowUp({
+      treeId: tree.id,
+      answeredQuestionId: question.id,
+      answeredQuestionText: question.text,
+      audioBase64: 'audio',
+      history: cursor.history,
+      candidates,
+      followUpsAsked: cursor.questionIndex,
+    });
+    const result = completeAnswer(
+      progress,
+      profile.reportMode,
+      question,
+      'audio',
+      pick.next,
+      candidates,
+    );
+    assert.equal(result.phase, i === 17 ? 'finishing' : 'ready');
+    progress = result.progress;
+  }
+  assert.equal(fetch.mock.callCount(), 5);
+  assert.equal(progress.answers.length, 18);
+  for (const tree of trees) {
+    const ids = progress.answers.filter((a) => a.treeId === tree.id).map((a) => a.question.id);
+    assert.equal(new Set(ids).size, 3);
+    for (const q of tree.followUps.filter((q) => q.required)) assert.ok(ids.includes(q.id));
+  }
+});
+
+test('a failed picker upload falls back but ending a session cancels the answer', async (t) => {
+  const tree = QUESTION_BANK.find((item) => item.category === 'technical');
+  assert.ok(tree);
+  const request = {
+    treeId: tree.id,
+    answeredQuestionId: tree.main.id,
+    answeredQuestionText: tree.main.text,
+    audioBase64: 'audio',
+    history: [],
+    candidates: tree.followUps,
+    followUpsAsked: 0,
+  };
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Offline');
+  });
+  const result = await requestPickFollowUp(request);
+  assert.equal(result.next, tree.followUps.find((q) => q.required)?.id);
+  await assert.rejects(requestPickFollowUp(request, AbortSignal.abort()), { name: 'AbortError' });
+  assert.equal(fetch.mock.callCount(), 1);
 });

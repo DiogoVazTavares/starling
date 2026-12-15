@@ -1,3 +1,4 @@
+import { fallbackFollowUp, pickFollowUp } from '@starling/bank';
 import type { SessionAnswer } from './sessionProgress.ts';
 
 /**
@@ -44,25 +45,48 @@ export interface PickFollowUpRequest {
 
 export type PickFollowUpResponse = { next: 'done' } | { next: string; reason?: string };
 
-async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const message =
-      payload &&
-      typeof payload === 'object' &&
-      'error' in payload &&
-      typeof payload.error === 'string'
-        ? payload.error
-        : `The server returned ${response.status}.`;
-    throw new Error(message);
+export class ReportLimitError extends Error {
+  readonly retryAfter: number;
+
+  constructor(message: string, retryAfter: number) {
+    super(message);
+    this.retryAfter = retryAfter;
   }
-  return response.json() as Promise<T>;
+}
+
+async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const start = performance.now();
+  let status: number | undefined;
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+    status = response.status;
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      const message =
+        payload &&
+        typeof payload === 'object' &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : `The server returned ${response.status}.`;
+      if (path === '/api/end-report' && response.status === 429) {
+        throw new ReportLimitError(message, Number(response.headers.get('Retry-After')) || 60);
+      }
+      throw new Error(message);
+    }
+    return (await response.json()) as T;
+  } finally {
+    console.info('[interview]', {
+      stage: path,
+      status,
+      elapsedMs: Math.round(performance.now() - start),
+    });
+  }
 }
 
 export function requestFeedback(
@@ -73,11 +97,33 @@ export function requestFeedback(
   return post('/api/feedback', { question, audioBase64 }, signal);
 }
 
-export function requestPickFollowUp(
+export async function requestPickFollowUp(
   body: PickFollowUpRequest,
   signal?: AbortSignal,
 ): Promise<PickFollowUpResponse> {
-  return post('/api/pick-follow-up', body, signal);
+  const { candidates, followUpsAsked } = body;
+  signal?.throwIfAborted();
+  const local = pickFollowUp(candidates, followUpsAsked);
+  if (local) return local;
+  // Bound the entire request, including the upload, even if the server is unreachable.
+  const deadline = AbortSignal.timeout(10_000);
+  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  try {
+    const result = await post<PickFollowUpResponse>('/api/pick-follow-up', body, requestSignal);
+    if (
+      result.next === 'done'
+        ? !candidates.some((c) => c.required)
+        : candidates.some((c) => c.id === result.next)
+    )
+      return result;
+  } catch {
+    signal?.throwIfAborted();
+  }
+  console.info('[interview]', {
+    stage: 'fallback',
+    outcome: deadline.aborted ? 'timeout' : 'error',
+  });
+  return fallbackFollowUp(candidates, followUpsAsked);
 }
 
 export interface SeniorityDive {

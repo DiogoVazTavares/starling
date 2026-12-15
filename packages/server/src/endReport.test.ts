@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUESTION_BANK, type QuestionTree } from '@starling/bank';
+import { GeminiLimitError as ReportLimitError } from './geminiLimits.ts';
+import { ReportCache } from './reportCache.ts';
 import { buildEndReport, ReportInputError } from './endReport.ts';
 import { BadGeminiResponseError } from './gemini.ts';
 import { seniorityScore, sessionSummary, technicalScore } from './reportRubric.ts';
@@ -151,4 +153,128 @@ test('invalid inputs and malformed scores stop the pipeline', async () => {
     false,
   );
   assert.equal(sessionSummary.safeParse({ ...summary, topFixIts: [] }).success, false);
+});
+
+test('retry shares pending scores and replaces only failed or invalid work', async () => {
+  const cache = new ReportCache();
+  const body = { answers: [...answers(technical[0]), ...answers(seniority[0])] };
+  const original = structuredClone(body);
+  let finish!: (value: typeof score) => void;
+  const pending = new Promise<typeof score>((resolve) => {
+    finish = resolve;
+  });
+  let technicalCalls = 0;
+  let seniorityCalls = 0;
+  let summaries = 0;
+  const retry = () =>
+    buildEndReport(
+      body,
+      async ({ schema }) => {
+        if (schema === technicalScore) {
+          technicalCalls++;
+          return pending;
+        }
+        if (schema === seniorityScore) {
+          seniorityCalls++;
+          if (seniorityCalls === 1)
+            return { ...scope, questionBreakdown: [scope.questionBreakdown[0]] };
+          return scope;
+        }
+        if (++summaries === 1) throw new Error('Temporary failure');
+        return summary;
+      },
+      cache,
+    );
+  await assert.rejects(retry(), /Incomplete seniority/);
+  const second = retry();
+  finish(score);
+  await assert.rejects(second, /Temporary failure/);
+  assert.deepEqual((await retry()).summary, summary);
+  assert.deepEqual(body, original);
+  assert.deepEqual([technicalCalls, seniorityCalls, summaries], [1, 2, 2]);
+  body.answers[0].audioBase64 = 'changed';
+  await retry();
+  assert.equal(technicalCalls, 2);
+});
+
+test('429 pauses new calls and preserves scores until retry', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const cache = new ReportCache();
+  let calls = 0;
+  const retry = () =>
+    buildEndReport(
+      { answers: answers(technical[0]) },
+      async ({ schema }) => {
+        calls++;
+        if (schema === technicalScore) return score;
+        if (calls === 2)
+          throw Object.assign(new Error('quota'), {
+            status: 429,
+            headers: new Headers({ 'Retry-After': '90' }),
+          });
+        return summary;
+      },
+      cache,
+    );
+  await assert.rejects(retry(), ReportLimitError);
+  t.mock.timers.tick(89_000);
+  await assert.rejects(retry(), ReportLimitError);
+  assert.equal(calls, 2);
+  t.mock.timers.tick(1000);
+  assert.deepEqual((await retry()).summary, summary);
+  assert.equal(calls, 3);
+});
+
+test('the SDK makes one request on 429 and logs no provider message or audio', async (t) => {
+  const key = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = 'test-key';
+  t.after(() => {
+    if (key === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = key;
+  });
+  const fetch = t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(JSON.stringify({ error: { code: 429, message: 'private-provider-message' } }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '60' },
+      }),
+  );
+  const info = t.mock.method(console, 'info', () => {});
+  const body = { answers: answers(technical[0]) };
+  await assert.rejects(buildEndReport(body, undefined, new ReportCache()), ReportLimitError);
+  assert.equal(fetch.mock.callCount(), 1);
+  const logs = JSON.stringify(info.mock.calls.map((call) => call.arguments));
+  assert.match(logs, /technical.*limit/);
+  assert.doesNotMatch(logs, /private-provider-message|audio-/);
+});
+
+test('only the last disconnected report consumer cancels a shared score', async () => {
+  const cache = new ReportCache();
+  const first = new AbortController();
+  const second = new AbortController();
+  let requests = 0;
+  let aborted = false;
+  const run = (signal: AbortSignal) => {
+    requests++;
+    return new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => {
+        aborted = true;
+        reject(signal.reason);
+      });
+    });
+  };
+  const a = cache.get('technical', ['same'], run, first.signal);
+  const b = cache.get('technical', ['same'], run, second.signal);
+  first.abort();
+  assert.equal(aborted, false);
+  second.abort();
+  assert.equal(aborted, true);
+  await Promise.all([
+    assert.rejects(a, { name: 'AbortError' }),
+    assert.rejects(b, { name: 'AbortError' }),
+  ]);
+  assert.equal(requests, 1);
+  assert.deepEqual(await cache.get('technical', ['same'], async () => score), score);
 });

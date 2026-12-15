@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { QuestionTree } from '@starling/bank';
-import {
-  localDoneWhenEmpty,
-  remainingFollowUpCandidates,
-  resolveQuestionById,
-} from './followUpPool.ts';
+import { pickFollowUp, type QuestionTree } from '@starling/bank';
+import { remainingFollowUpCandidates, resolveQuestionById } from './followUpPool.ts';
 import {
   formatProgressChrome,
   nextPhaseAfterPick,
@@ -102,9 +98,9 @@ test('remainingFollowUpCandidates excludes asked ids', () => {
 });
 
 test('empty remaining pool yields local done with no network need', () => {
-  assert.deepEqual(localDoneWhenEmpty([]), { next: 'done' });
+  assert.deepEqual(pickFollowUp([], 0), { next: 'done' });
   assert.equal(
-    localDoneWhenEmpty(remainingFollowUpCandidates(sampleTree, ['tech-sample-main'])),
+    pickFollowUp(remainingFollowUpCandidates(sampleTree, ['tech-sample-main']), 0),
     null,
   );
 });

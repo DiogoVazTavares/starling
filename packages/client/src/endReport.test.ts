@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { QUESTION_BANK } from '@starling/bank';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import type { EndReport } from './api.ts';
+import { type EndReport, ReportLimitError, requestEndReport } from './api.ts';
 
 test('report puts summary first, hides frame tags and omits absent categories', async (t) => {
   const vite = await createServer({
@@ -56,4 +57,35 @@ test('report puts summary first, hides frame tags and omits absent categories', 
   assert.doesNotMatch(html, /Order-taker|frame-acceptance|notShown/);
   assert.doesNotMatch(render({ summary, deepDives: { technical } }), /Seniority/);
   assert.doesNotMatch(render({ summary, deepDives: { seniority } }), /Technical/);
+});
+
+test('a report retry sends the same answers after a quota error', async (t) => {
+  const tree = QUESTION_BANK.find((item) => item.category === 'technical');
+  assert.ok(tree);
+  const answers = [
+    {
+      treeId: tree.id,
+      category: tree.category,
+      treeIndex: 0,
+      questionIndex: 0,
+      question: tree.main,
+      audioBase64: 'test-audio',
+    },
+  ];
+  const sent: unknown[] = [];
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    sent.push(init.body);
+    return sent.length === 1
+      ? Response.json({ error: 'Quota reached' }, { status: 429, headers: { 'Retry-After': '90' } })
+      : Response.json({ summary: {}, deepDives: {} });
+  });
+  const retry = () => requestEndReport(answers, new AbortController().signal);
+  await assert.rejects(
+    retry(),
+    (error) => error instanceof ReportLimitError && error.retryAfter === 90,
+  );
+  await retry();
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0], sent[1]);
+  assert.match(String(sent[1]), /test-audio/);
 });
