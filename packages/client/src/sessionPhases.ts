@@ -15,7 +15,8 @@ export type SessionPhase =
   | 'picking'
   | 'attemptFeedback'
   | 'finishing'
-  | 'analyzing';
+  | 'analyzing'
+  | 'report';
 
 /** After `/api/pick-follow-up`: next Question, or the tree is done. */
 export type PickOutcomePhase = 'ready' | 'treeDone';

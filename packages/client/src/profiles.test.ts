@@ -4,6 +4,7 @@ import type { InterviewCategory, QuestionTree } from '@starling/bank';
 import {
   assembleSessionTrees,
   assessProfileFill,
+  formatProfileSummary,
   INTERVIEW_PROFILES,
   type InterviewProfile,
 } from './profiles.ts';
@@ -185,5 +186,15 @@ test('missing or duplicate pins disable the profile and prevent starting', () =>
     const bank = [tree('t1', 'technical')];
     assert.equal(assessProfileFill(profile, bank).fillable, false);
     assert.throws(() => assembleSessionTrees(profile, bank), /cannot fill/);
+  }
+});
+
+test('only Frontend technical advertises an available end report', () => {
+  assert.equal(
+    formatProfileSummary(profileById('frontend-technical')),
+    '1 seniority · 5 technical · end report',
+  );
+  for (const id of ['culture-fit', 'full-senior-loop']) {
+    assert.match(formatProfileSummary(profileById(id)), /end report coming soon$/);
   }
 });
