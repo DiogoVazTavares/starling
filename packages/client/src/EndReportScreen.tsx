@@ -1,6 +1,6 @@
 import type { EndReport, SeniorityDive } from './api';
+import styles from './EndReportScreen.module.css';
 import { FeedbackPanel } from './FeedbackPanel';
-import styles from './seniority/ReportScreen.module.css';
 
 const tiers = { self: 'Self', team: 'Team', business: 'Business' };
 const levels = { notShown: 'Not shown', partial: 'Partial', strong: 'Strong' };

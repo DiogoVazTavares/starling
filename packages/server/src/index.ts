@@ -3,10 +3,8 @@ import { Hono } from 'hono';
 import { requestEndReport, ReportInputError } from './endReport.ts';
 import { BadGeminiResponseError, MissingApiKeyError, MODEL, requestFeedback } from './gemini.ts';
 import { GeminiLimitError, geminiLimits } from './geminiLimits.ts';
-import { mintLiveToken } from './interviewer.ts';
 import { requestPickFollowUp } from './pickFollowUp.ts';
 import type { PickerCandidate, PickerHistoryEntry } from './picker.ts';
-import { BadSeniorityReportError, generateSeniorityReport, type TranscriptTurn } from './seniority.ts';
 
 /**
  * The whole reason this server exists: it holds GEMINI_API_KEY so the browser never does
@@ -101,61 +99,6 @@ app.post('/api/pick-follow-up', async (c) => {
     }
     const detail = error instanceof Error ? error.message : String(error);
     return c.json({ error: `Pick-follow-up failed: ${detail}` }, 502);
-  }
-});
-
-// --- Seniority mode (tickets 013 + 015) --------------------------------------------------------
-
-/**
- * Mint a short-lived Gemini ephemeral token with the whole interviewer config locked in, so the
- * browser opens the Live WebSocket directly — the backend stays thin and never relays audio
- * (ticket 013). An optional `seedId` in the body resumes the same scenario on reconnection.
- */
-app.post('/api/live-token', async (c) => {
-  // A body is optional (a fresh session sends none); tolerate a missing or non-JSON body.
-  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-  const seedId = typeof body.seedId === 'string' ? body.seedId : undefined;
-
-  try {
-    return c.json(await mintLiveToken(seedId));
-  } catch (error) {
-    console.error('[live-token] failed:', error);
-
-    if (error instanceof MissingApiKeyError) {
-      return c.json({ error: error.message }, 500);
-    }
-    const detail = error instanceof Error ? error.message : String(error);
-    return c.json({ error: `Could not mint a live token: ${detail}` }, 502);
-  }
-});
-
-app.post('/api/seniority-report', async (c) => {
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: 'Request body must be JSON.' }, 400);
-  }
-
-  const { transcript } = (body ?? {}) as Record<string, unknown>;
-  if (!Array.isArray(transcript) || transcript.length === 0) {
-    return c.json({ error: 'Missing "transcript" (a non-empty array of turns).' }, 400);
-  }
-
-  try {
-    const report = await generateSeniorityReport(transcript as TranscriptTurn[]);
-    return c.json(report);
-  } catch (error) {
-    console.error('[seniority-report] failed:', error);
-
-    if (error instanceof MissingApiKeyError) {
-      return c.json({ error: error.message }, 500);
-    }
-    if (error instanceof BadSeniorityReportError) {
-      return c.json({ error: `Gemini sent back something unusable: ${error.message}` }, 502);
-    }
-    const detail = error instanceof Error ? error.message : String(error);
-    return c.json({ error: `Report generation failed: ${detail}` }, 502);
   }
 });
 

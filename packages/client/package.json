@@ -15,7 +15,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@google/genai": "2.14.0",
     "@starling/bank": "*",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
