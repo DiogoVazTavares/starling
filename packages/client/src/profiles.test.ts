@@ -148,3 +148,42 @@ test('assembleSessionTrees hard-fails when the bank cannot fill the profile', ()
   const bank = bankOf([['s1', 'seniority']]);
   assert.throws(() => assembleSessionTrees(profile, bank), /cannot fill/i);
 });
+
+test('random slots leave later pins in order and share a category pool', () => {
+  const profile: InterviewProfile = {
+    ...profileById('frontend-technical'),
+    slots: [
+      { type: 'count', category: 'technical', count: 1 },
+      { type: 'pinned', treeIds: ['t2', 't1'] },
+      { type: 'count', category: 'technical', count: 1 },
+    ],
+  };
+  const bank = ['t1', 't2', 't3', 't4'].map((id) => tree(id, 'technical'));
+  const trees = assembleSessionTrees(profile, bank, { random: () => 0 });
+  assert.deepEqual(
+    trees.map((entry) => entry.id),
+    ['t3', 't2', 't1', 't4'],
+  );
+
+  const short = bank.slice(0, 3);
+  assert.deepEqual(assessProfileFill(profile, short), {
+    fillable: false,
+    reason: 'Needs 1 more technical tree',
+  });
+  assert.throws(() => assembleSessionTrees(profile, short), /cannot fill/);
+});
+
+test('missing or duplicate pins disable the profile and prevent starting', () => {
+  for (const id of ['missing', 't1']) {
+    const profile: InterviewProfile = {
+      ...profileById('frontend-technical'),
+      slots: [
+        { type: 'pinned', treeIds: ['t1'] },
+        { type: 'pinned', treeIds: [id] },
+      ],
+    };
+    const bank = [tree('t1', 'technical')];
+    assert.equal(assessProfileFill(profile, bank).fillable, false);
+    assert.throws(() => assembleSessionTrees(profile, bank), /cannot fill/);
+  }
+});

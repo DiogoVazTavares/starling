@@ -5,7 +5,6 @@ export type ReviewStance = 'practice' | 'simulation';
 
 /**
  * Guided session phases for the unified shell (020).
- * End-report analyzing lands with ticket 022.
  */
 export type SessionPhase =
   | 'start'
@@ -15,7 +14,8 @@ export type SessionPhase =
   | 'submitting'
   | 'picking'
   | 'attemptFeedback'
-  | 'finishing';
+  | 'finishing'
+  | 'analyzing';
 
 /** After `/api/pick-follow-up`: next Question, or the tree is done. */
 export type PickOutcomePhase = 'ready' | 'treeDone';
