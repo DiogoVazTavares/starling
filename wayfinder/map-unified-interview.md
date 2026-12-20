@@ -104,14 +104,12 @@ retirement plan.
   behavioral / uses `main.text`; profiles stay in client. **Executed** — see
   [`BUILD-unified-interview.md`](BUILD-unified-interview.md).
 
-## Open tickets
+## V1 verification
 
-- [#32 — Verify the interview flows with a microphone](https://github.com/DiogoVazTavares/starling/issues/32)
-  is the remaining v1 verification task. See the [build plan](BUILD-unified-interview.md).
+The [microphone tests](https://github.com/DiogoVazTavares/starling/issues/32#issuecomment-7890673808)
+passed. The [build plan](BUILD-unified-interview.md) lists the next tickets.
 
 ## Post-implementation
-
-<!-- after BUILD §1 ships — not v1 blockers -->
 
 - [#33 — Enrich and expand technical question trees](https://github.com/DiogoVazTavares/starling/issues/33)
 - [#34 — Persist unified interview sessions](https://github.com/DiogoVazTavares/starling/issues/34)
