@@ -1,5 +1,8 @@
 # Issue 22 validation
 
+The removal and this record merged in [PR #31](https://github.com/DiogoVazTavares/starling/pull/31).
+The remaining spoken tests are tracked in [GitHub issue #32](https://github.com/DiogoVazTavares/starling/issues/32).
+
 Test date: 2026-12-15.
 Tested base commit: `9cc66987c1c085e8f6a65d95e6f54874ec68fac7`.
 Tests used the working tree with the Issue 22 changes. These changes are not committed.

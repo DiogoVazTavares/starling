@@ -39,10 +39,8 @@ for implementation (this map decides, it does not build).
   repo scratchpad) and the STAR bank on Diogo's CV.
 - Skills to consult when resolving tickets: `/grilling`, `/domain-modeling`, `/research`,
   `/prototype`, `/impeccable` (UI).
-- Local-markdown tracker convention (same as [`map.md`](map.md)): tickets are
-  `wayfinder/tickets/NNN-slug.md` with a `Parent:` header pointing here; blocking via `Blocked by:`;
-  claim via `Assignee:`; resolve by appending `## Answer`, setting `Status: closed`, and adding a
-  line to Decisions-so-far.
+- This historical map links to earlier design records. Track new work in
+  [GitHub Issues](https://github.com/DiogoVazTavares/starling/issues).
 
 ## Decisions so far
 

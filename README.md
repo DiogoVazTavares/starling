@@ -3,9 +3,13 @@
 Record a spoken answer to a behavioral interview question, get structured coaching feedback
 back, retry until you're happy.
 
-This repo currently holds the **vertical slice** (wayfinder ticket 006): one hardcoded question,
-no persistence, no auth. The spec and the decisions behind it live in [`wayfinder/`](wayfinder/) —
-start at [`wayfinder/map.md`](wayfinder/map.md).
+Starling shows written interview questions and gives feedback on spoken answers. Behavioral
+drill gives feedback after each attempt. Culture-fit screen, Frontend technical, and Full senior
+loop give a report at the end of the session. See the [build plan](wayfinder/BUILD-unified-interview.md)
+for the current status and the [unified map](wayfinder/map-unified-interview.md) for the design.
+
+Use [GitHub Issues](https://github.com/DiogoVazTavares/starling/issues) to find and record
+work. The Wayfinder folder contains plans, research, and earlier design records.
 
 ## Layout
 
@@ -48,7 +52,7 @@ sending: decode the recording → render it through a mono 16 kHz `OfflineAudioC
 
 ```sh
 npm run check                         # client biome + typecheck; server + bank typecheck
-npm run test                          # client + bank unit tests
+npm run test                          # client, bank and server unit tests
 npm run typecheck                     # all packages
 npm run check -w @starling/client     # biome (format + lint) + typecheck
 npm run fix -w @starling/client       # biome check --write
@@ -61,5 +65,5 @@ TS, TSX, CSS and JSON. Its styles are CSS Modules named with BEM. The convention
 individual scripts are in [`packages/client/README.md`](packages/client/README.md). The server
 has no formatter or linter yet.
 
-Set `GEMINI_MODEL` in `packages/server/.env` to override the model — `gemini-3.5-flash` is the
-documented fallback ([ticket 008](wayfinder/tickets/008-model-choice-vs-alternatives.md)).
+The server uses `gemini-3.6-flash` by default for scoring. Set `GEMINI_MODEL` in
+`packages/server/.env` to select a different model.

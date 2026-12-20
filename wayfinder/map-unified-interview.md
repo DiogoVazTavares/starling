@@ -43,7 +43,8 @@ retirement plan.
   live interviewer persona protocol (014) for in-session use. Live token / WebSocket code may be
   deleted or parked — see migration ticket.
 - Skills: `/grilling`, `/domain-modeling`, `/prototype`, `/research`, `/impeccable` (UI).
-- Tracker: local markdown (`wayfinder/tickets/NNN-slug.md`, `Parent:` → this file).
+- Tracker: [GitHub Issues](https://github.com/DiogoVazTavares/starling/issues).
+  Earlier design records remain in `wayfinder/tickets/`.
 - Glossary: root [`CONTEXT.md`](../CONTEXT.md). Bank package target: `@starling/bank`
   (`packages/bank`); monorepo move plan pinned in
   [Move app into packages monorepo layout](tickets/027-monorepo-packages-layout.md)
@@ -105,17 +106,16 @@ retirement plan.
 
 ## Open tickets
 
-<!-- frontier: spec complete — implementation is BUILD §1, not a wayfinder ticket -->
-
-_(none — map spec is closed. Code: [`BUILD-unified-interview.md`](BUILD-unified-interview.md) §1.)_
+- [#32 — Verify the interview flows with a microphone](https://github.com/DiogoVazTavares/starling/issues/32)
+  is the remaining v1 verification task. See the [build plan](BUILD-unified-interview.md).
 
 ## Post-implementation
 
 <!-- after BUILD §1 ships — not v1 blockers -->
 
-- [028 — Enrich and expand technical question trees](tickets/028-enrich-expand-technical-trees.md)
-- [029 — Persist unified interview sessions](tickets/029-persist-unified-sessions.md)
-- [030 — Author behavioral follow-up pools](tickets/030-author-behavioral-follow-up-pools.md)
+- [#33 — Enrich and expand technical question trees](https://github.com/DiogoVazTavares/starling/issues/33)
+- [#34 — Persist unified interview sessions](https://github.com/DiogoVazTavares/starling/issues/34)
+- [#35 — Author behavioral follow-up pools](https://github.com/DiogoVazTavares/starling/issues/35)
 
 ## Not yet specified
 

@@ -1,9 +1,9 @@
 # Enrich and expand technical question trees
 
+> Original Wayfinder brief. Track status, decisions, and results in GitHub.
+
 - Type: wayfinder:task
-- Status: open
-- Assignee:
-- Blocked by: implementation (see [BUILD-unified-interview.md §1](../BUILD-unified-interview.md))
+- Tracking: [GitHub issue #33](https://github.com/DiogoVazTavares/starling/issues/33)
 - Parent: wayfinder/map-unified-interview.md
 
 > **Deferred:** not required for unified v1 — five technical trees in the bank are enough to

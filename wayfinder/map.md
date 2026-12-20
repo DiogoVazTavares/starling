@@ -19,17 +19,10 @@ record a spoken answer → send audio to Gemini → get structured feedback → 
 - Skills to consult when resolving tickets: `/grilling`, `/domain-modeling`, `/prototype`,
   `/research`, `/impeccable` (UI), `/prototype` for the slice.
 
-### Local-markdown tracker convention
+### Issue tracking
 
-No issue tracker is configured, so this map uses the local-markdown fallback:
-- The map is this file (`wayfinder/map.md`), labelled `wayfinder:map`.
-- Tickets are `wayfinder/tickets/NNN-slug.md`, each a child of this map.
-- **Type**: `wayfinder:<research|prototype|grilling|task>` in the ticket header.
-- **Claim**: set `Assignee:` in the ticket header before doing any work (empty = unclaimed).
-- **Blocking**: `Blocked by:` header lists ticket numbers. A ticket is *unblocked* when all
-  its blockers are `Status: closed`. The **frontier** = open + unblocked + unassigned.
-- **Resolve**: append an `## Answer` section, set `Status: closed`, add a line to
-  Decisions-so-far below.
+Track all new work in [GitHub Issues](https://github.com/DiogoVazTavares/starling/issues).
+The numbered files in `wayfinder/tickets/` preserve earlier design records.
 
 ## Decisions so far
 

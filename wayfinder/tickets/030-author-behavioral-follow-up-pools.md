@@ -1,9 +1,9 @@
 # Author behavioral follow-up pools
 
+> Original Wayfinder brief. Track status, decisions, and results in GitHub.
+
 - Type: wayfinder:task
-- Status: open
-- Assignee:
-- Blocked by: implementation (see [BUILD-unified-interview.md §1](../BUILD-unified-interview.md))
+- Tracking: [GitHub issue #35](https://github.com/DiogoVazTavares/starling/issues/35)
 - Parent: wayfinder/map-unified-interview.md
 
 ## Question
