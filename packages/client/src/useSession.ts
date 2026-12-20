@@ -1,5 +1,5 @@
 import { QUESTION_BANK, type Question } from '@starling/bank';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type EndReport,
   type Feedback,
@@ -153,31 +153,34 @@ export function useSession() {
     window.scrollTo(0, 0);
   }, [cancelInFlight, clearReview, recorder]);
 
-  const startSession = useCallback(() => {
-    const fill = assessProfileFill(selectedProfile, QUESTION_BANK);
-    if (!fill.fillable) {
-      setError(fill.reason);
-      return;
-    }
-
+  // Prepare one draw for the preview and the session. A mode change keeps the same questions.
+  const plan = useMemo(() => {
+    if (phase !== 'start') return null;
     try {
-      const trees = assembleSessionTrees(selectedProfile, QUESTION_BANK, {
-        treeId:
-          selectedProfile.treePick === 'userOptional' && pickedTreeId !== 'random'
-            ? pickedTreeId
-            : undefined,
-      });
-      setActiveProfile(selectedProfile);
-      setActiveStance(stance);
-      setProgress(startProgress(trees));
-      setFeedback(null);
-      setError(null);
-      clearReview();
-      setPhase('ready');
+      return {
+        trees: assembleSessionTrees(selectedProfile, QUESTION_BANK, {
+          treeId:
+            selectedProfile.treePick === 'userOptional' && pickedTreeId !== 'random'
+              ? pickedTreeId
+              : undefined,
+        }),
+      };
     } catch (cause) {
-      setError(describe(cause));
+      return { error: describe(cause) };
     }
-  }, [selectedProfile, stance, pickedTreeId, clearReview]);
+  }, [phase, selectedProfile, pickedTreeId]);
+
+  function startSession() {
+    if (!plan?.trees?.length) return;
+    setActiveProfile(selectedProfile);
+    setActiveStance(stance);
+    setProgress(startProgress(plan.trees));
+    setFeedback(null);
+    setError(null);
+    clearReview();
+    setPhase('ready');
+    window.scrollTo(0, 0);
+  }
 
   const tree = progress?.trees[progress.treeIndex] ?? null;
   const cursor = progress?.cursor;
@@ -365,6 +368,8 @@ export function useSession() {
     answers: progress?.answers ?? [],
     elapsedSeconds: recorder.elapsedSeconds,
     activeProfile,
+    previewQuestion: plan?.trees?.[0]?.main,
+    setupError: plan?.error,
     startSession,
     startRecording,
     stopRecording,

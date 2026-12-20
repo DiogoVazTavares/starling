@@ -3,11 +3,14 @@
  */
 
 .feedback {
+  background: rgb(255 254 249 / 97%);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
   display: grid;
   gap: 2rem;
   margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  padding: clamp(16px, 4vw, 36px);
 }
 
 .feedback__summary {

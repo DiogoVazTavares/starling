@@ -4,9 +4,15 @@
  */
 
 .report {
+  background: rgb(255 254 249 / 97%);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
   max-width: 44rem;
   margin: 0 auto;
-  padding: 3rem 1.5rem 6rem;
+  padding: clamp(16px, 4vw, 42px);
+  width: 100%;
+  margin-top: 32px;
   display: grid;
   gap: 2.5rem;
 }
@@ -124,4 +130,11 @@
   background: var(--accent);
   color: var(--bg);
   border: none;
+}
+
+.report article > section {
+  margin-top: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
 }

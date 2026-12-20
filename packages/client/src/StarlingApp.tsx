@@ -1,36 +1,22 @@
+import { Landscape } from './Landscape';
 import { SessionRun } from './SessionRun';
 import { SessionStart } from './SessionStart';
 import styles from './StarlingApp.module.css';
 import { useSession } from './useSession';
 
-/**
- * Single-entry shell (ticket 020): brand wordmark only — no mode tabs.
- */
 export function StarlingApp() {
   const session = useSession();
-
+  const setup = session.phase === 'start';
   return (
-    <div className={styles.app}>
+    <div className={styles.app} data-phase={session.phase}>
+      <div className={styles.app__landscape} aria-hidden="true">
+        <Landscape />
+      </div>
       <header className={styles.app__brand}>
-        <p className={styles.app__wordmark}>Starling</p>
+        <img src="/favicon.svg" width="35" height="32" alt="" />
+        Starling
       </header>
-
-      {session.phase === 'start' ? (
-        <SessionStart
-          profileOptions={session.profileOptions}
-          profileId={session.profileId}
-          onProfileId={session.setProfileId}
-          stance={session.stance}
-          onStance={session.setStance}
-          pickedTreeId={session.pickedTreeId}
-          onPickedTreeId={session.setPickedTreeId}
-          selectedProfile={session.selectedProfile}
-          onStart={session.startSession}
-          error={session.error}
-        />
-      ) : (
-        <SessionRun session={session} />
-      )}
+      {setup ? <SessionStart session={session} /> : <SessionRun session={session} />}
     </div>
   );
 }
