@@ -40,19 +40,17 @@
   justify-content: center;
 }
 .practice__step-inner {
+  composes: daybreak-panel from global;
   display: grid;
   justify-items: center;
   gap: 1rem;
   width: min(100%, 520px);
-  border: var(--rim);
-  border-radius: 22px;
-  box-shadow: var(--shadow);
   padding: 22px;
-  background: rgb(255 254 249 / 94%);
   text-align: center;
 }
 
 .practice__cta {
+  composes: daybreak-action from global;
   padding: 1rem 2.25rem;
   font-size: 1rem;
 }

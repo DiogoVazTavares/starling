@@ -3,9 +3,7 @@
  */
 
 .feedback {
-  background: rgb(255 254 249 / 97%);
-  border-radius: 22px;
-  box-shadow: var(--shadow);
+  composes: daybreak-panel from global;
   overflow-wrap: anywhere;
   display: grid;
   gap: 2rem;

@@ -4,9 +4,7 @@
  */
 
 .report {
-  background: rgb(255 254 249 / 97%);
-  border-radius: 22px;
-  box-shadow: var(--shadow);
+  composes: daybreak-panel from global;
   overflow-wrap: anywhere;
   max-width: 44rem;
   margin: 0 auto;
@@ -127,6 +125,7 @@
 }
 
 .report__action--primary {
+  composes: daybreak-action from global;
   background: var(--accent);
   color: var(--bg);
   border: none;
@@ -136,5 +135,8 @@
   margin-top: 0;
   padding: 0;
   background: transparent;
+  border: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: none;
 }
