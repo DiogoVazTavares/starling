@@ -1,9 +1,9 @@
 # Persist unified interview sessions
 
+> Original Wayfinder brief. Track status, decisions, and results in GitHub.
+
 - Type: wayfinder:grilling
-- Status: open
-- Assignee:
-- Blocked by: implementation (see [BUILD-unified-interview.md §1](../BUILD-unified-interview.md))
+- Tracking: [GitHub issue #34](https://github.com/DiogoVazTavares/starling/issues/34)
 - Parent: wayfinder/map-unified-interview.md
 
 ## Question
