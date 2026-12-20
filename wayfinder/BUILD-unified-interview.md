@@ -9,7 +9,7 @@ next, and what waits until after v1 ships.
 
 ## §1 — Implementation roadmap (do now)
 
-Steps 1–5 are on `main`. The next task is the [microphone smoke test](https://github.com/DiogoVazTavares/starling/issues/32).
+All six steps are complete. The next task is to [expand the technical question bank](https://github.com/DiogoVazTavares/starling/issues/33).
 
 | # | Status | Work |
 |---|------|------|
@@ -18,7 +18,7 @@ Steps 1–5 are on `main`. The next task is the [microphone smoke test](https://
 | 3 | Done | [Follow-up selection](tickets/021-ai-follow-up-picker.md), answer retention, scoring, and session summaries. |
 | 4 | Done | [End reports](tickets/022-unified-end-report-contract.md) for all three multi-question profiles. Behavioral drill gives feedback after each attempt. |
 | 5 | Done | [Live and the old tabs removed](https://github.com/DiogoVazTavares/starling/pull/31). |
-| 6 | Open | [Verify the interview flows with a microphone](https://github.com/DiogoVazTavares/starling/issues/32). The previous browser denied microphone access. |
+| 6 | Done | [Microphone verification](https://github.com/DiogoVazTavares/starling/issues/32#issuecomment-7890673808) passed for Behavioral drill in Practice and Simulation and for Full senior loop. |
 
 ### Checks
 
@@ -32,7 +32,7 @@ npm run dev:client   # :5173
 
 ## §2 — Post-implementation (after §1 ships)
 
-Do these **after** unified v1 runs end-to-end. Not blockers for §1.
+These tickets can proceed now that v1 verification is complete.
 
 | Order | Ticket | What |
 |-------|--------|------|

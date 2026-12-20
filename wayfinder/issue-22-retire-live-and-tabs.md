@@ -5,8 +5,9 @@ steps 5 and 6 of the [build plan](BUILD-unified-interview.md).
 Use the [deletion list in ticket 024](tickets/024-migration-retire-tabs-and-live-api.md#delete-live--tabs--dual-mode-shell).
 
 **Historical checklist.** [PR #31](https://github.com/DiogoVazTavares/starling/pull/31)
-completed the removal. See the [validation record](issue-22-validation.md) for completed
-checks and [GitHub issue #32](https://github.com/DiogoVazTavares/starling/issues/32) for the remaining tests.
+completed the removal. See the [validation record](issue-22-validation.md) for the
+original checks and the [results for issue #32](https://github.com/DiogoVazTavares/starling/issues/32#issuecomment-7890673808)
+for the successful microphone retest.
 
 ## 1. Keep the parts that the current interview uses
 
