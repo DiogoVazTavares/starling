@@ -25,10 +25,11 @@ export interface AssembleOptions {
 }
 
 /** Four v1 presets from wayfinder ticket 019. */
-export const INTERVIEW_PROFILES: InterviewProfile[] = [
+export const INTERVIEW_PROFILES: (InterviewProfile & { description: string })[] = [
   {
     id: 'culture-fit',
     label: 'Culture-fit screen',
+    description: 'Show how you work with others and handle setbacks.',
     reportMode: 'endReport',
     treePick: 'random',
     slots: [
@@ -39,6 +40,7 @@ export const INTERVIEW_PROFILES: InterviewProfile[] = [
   {
     id: 'frontend-technical',
     label: 'Frontend technical',
+    description: 'Explain your frontend decisions and the trade-offs you made.',
     reportMode: 'endReport',
     treePick: 'random',
     slots: [
@@ -49,6 +51,7 @@ export const INTERVIEW_PROFILES: InterviewProfile[] = [
   {
     id: 'behavioral-drill',
     label: 'Behavioral drill',
+    description: 'Tell one story from work and get feedback on your answer.',
     reportMode: 'perAttempt',
     treePick: 'userOptional',
     slots: [{ type: 'count', category: 'behavioral', count: 1 }],
@@ -56,6 +59,7 @@ export const INTERVIEW_PROFILES: InterviewProfile[] = [
   {
     id: 'full-senior-loop',
     label: 'Full senior loop',
+    description: 'Walk through your technical decisions, leadership, and impact.',
     reportMode: 'endReport',
     treePick: 'random',
     slots: [

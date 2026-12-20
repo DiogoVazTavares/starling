@@ -7,7 +7,10 @@ import { Waveform } from './Waveform';
 const drills = behavioralTreesForPicker(QUESTION_BANK);
 
 export function SessionStart({ session }: { session: ReturnType<typeof useSession> }) {
-  const { selectedProfile, profileOptions, previewQuestion, setupError, stance } = session;
+  const { selectedProfile, profileOptions, error, stance } = session;
+  const canStart = profileOptions.some(
+    ({ profile, fillable }) => profile.id === selectedProfile.id && fillable,
+  );
   return (
     <main className={styles.start}>
       <section className={styles.start__preview}>
@@ -35,13 +38,21 @@ export function SessionStart({ session }: { session: ReturnType<typeof useSessio
             ))}
           </select>
         </div>
-        <h1 aria-live="polite">{previewQuestion?.text ?? 'Choose an interview type'}</h1>
-        {setupError && <p role="alert">{setupError}</p>}
+        <div aria-live="polite" aria-atomic="true">
+          <h1>{selectedProfile.description}</h1>
+          <p className={styles.start__description}>
+            {stance === 'practice'
+              ? 'Listen back and retry before you submit.'
+              : 'Stopping the recording submits your answer.'}
+            {selectedProfile.reportMode === 'endReport' && ' Get a report at the end.'}
+          </p>
+        </div>
+        {error && <p role="alert">{error}</p>}
         <Waveform />
         <button
           className={styles.start__cta}
           type="button"
-          disabled={!previewQuestion}
+          disabled={!canStart}
           onClick={session.startSession}
         >
           Start session <span aria-hidden="true">→</span>
@@ -62,11 +73,6 @@ export function SessionStart({ session }: { session: ReturnType<typeof useSessio
               </button>
             ))}
           </div>
-          <small>
-            {stance === 'practice'
-              ? 'Listen and retry before you submit.'
-              : 'Submit each answer as soon as you stop.'}
-          </small>
         </fieldset>
         {selectedProfile.treePick === 'userOptional' && (
           <label>
