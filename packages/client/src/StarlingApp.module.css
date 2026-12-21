@@ -1,20 +1,74 @@
-/**
- * Single-entry product shell. BEM block: `app`.
- */
-
 .app {
-  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  padding: 32px 6vw 64px;
 }
-
 .app__brand {
-  padding: 1.25rem 1.5rem 0;
-  max-width: 40rem;
-  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    bold 29px Georgia,
+    serif;
+  letter-spacing: -1.3px;
 }
-
-.app__wordmark {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.app__landscape {
+  position: absolute;
+  inset: auto 0 0;
+  height: min(68%, 640px);
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(var(--bg), #ffe1b9 54%, #86aaa3);
+  mask-image: linear-gradient(transparent, #000 13%);
+}
+.app__landscape::before {
+  content: '';
+  position: absolute;
+  left: 81%;
+  top: 41%;
+  transform: translate(-50%, -50%);
+  width: min(16vw, 200px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ff985e;
+}
+.app__landscape svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+@media (max-width: 740px) {
+  .app {
+    padding: 24px 6vw 32px;
+  }
+  .app__brand {
+    font-size: 23px;
+  }
+  .app__landscape {
+    bottom: 100px;
+    height: 420px;
+  }
+  .app::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 102px;
+    background: #123d3b;
+    z-index: -1;
+  }
+  .app__landscape::before {
+    width: 21vw;
+    top: 43%;
+  }
+  .app__landscape svg > g:last-of-type {
+    translate: 0 15%;
+  }
+}
+@media (max-width: 740px) {
+  .app[data-phase='start']:has(fieldset:only-child) .app__landscape {
+    bottom: 20px;
+  }
 }

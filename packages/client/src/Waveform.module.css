@@ -1,0 +1,32 @@
+.wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100px;
+  margin: 24px auto;
+  max-width: 49vw;
+}
+.wave span {
+  background: var(--accent);
+  width: 4px;
+  border-radius: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wave[data-recording='true'] span {
+    animation: pulse 0.6s infinite alternate;
+  }
+}
+@keyframes pulse {
+  to {
+    transform: scaleY(0.25);
+  }
+}
+@media (max-width: 740px) {
+  .wave {
+    max-width: 68vw;
+    height: 64px;
+    gap: 2px;
+    margin: 10px auto;
+  }
+}

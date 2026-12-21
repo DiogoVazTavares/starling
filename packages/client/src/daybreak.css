@@ -1,0 +1,39 @@
+.daybreak-panel {
+  border: var(--rim);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+
+.daybreak-action {
+  transition:
+    filter 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+@media (hover: hover) {
+  .daybreak-action:enabled:hover {
+    filter: brightness(1.09);
+    box-shadow: 0 5px 12px #1639342b;
+  }
+
+  .daybreak-action:enabled:active {
+    filter: brightness(0.96);
+    box-shadow: 0 1px 3px #16393424;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .daybreak-action:enabled:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daybreak-action {
+    transition: none;
+  }
+}

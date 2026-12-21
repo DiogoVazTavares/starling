@@ -174,6 +174,7 @@ export function useSession() {
       setError(null);
       clearReview();
       setPhase('ready');
+      window.scrollTo(0, 0);
     } catch (cause) {
       setError(describe(cause));
     }

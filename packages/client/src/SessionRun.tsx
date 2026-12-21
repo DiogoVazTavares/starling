@@ -3,6 +3,7 @@ import { EndReportScreen } from './EndReportScreen';
 import { FeedbackPanel } from './FeedbackPanel';
 import { formatDuration } from './sessionPhases';
 import type { useSession } from './useSession';
+import { Waveform } from './Waveform';
 
 const CTA_RECORD = `${styles.practice__cta} ${styles['practice__cta--record']}`;
 const CTA_STOP = `${styles.practice__cta} ${styles['practice__cta--stop']}`;
@@ -67,6 +68,7 @@ export function SessionRun({ session }: { session: Session }) {
 
       <h1 className={styles.practice__question}>{question.text}</h1>
 
+      <Waveform recording={phase === 'recording'} />
       <section className={styles.practice__step}>
         {phase === 'ready' && (
           <button type="button" className={CTA_RECORD} onClick={session.startRecording}>
@@ -76,7 +78,6 @@ export function SessionRun({ session }: { session: Session }) {
 
         {phase === 'recording' && (
           <div className={styles['practice__step-inner']}>
-            <span className={styles.practice__mic} aria-hidden />
             <p className={styles.practice__timer}>{formatDuration(session.elapsedSeconds)}</p>
             <button type="button" className={CTA_STOP} onClick={session.stopRecording}>
               Stop
@@ -122,7 +123,7 @@ export function SessionRun({ session }: { session: Session }) {
 
         {phase === 'attemptFeedback' && treeDone && (
           <div className={styles['practice__step-inner']}>
-            <p className={styles.practice__hint}>Tree complete.</p>
+            <p className={styles.practice__hint}>Practice complete.</p>
             <div className={styles['practice__review-actions']}>
               <button type="button" className={CTA_RECORD} onClick={session.tryAgain}>
                 Try again

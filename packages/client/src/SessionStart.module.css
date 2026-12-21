@@ -1,134 +1,131 @@
-/**
- * Start screen — radio list of profiles (ticket 020).
- * BEM block: `start`.
- */
-
 .start {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 2rem 1.5rem 4rem;
-  display: grid;
-  gap: 1.75rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
-
-.start__title {
-  font-size: 1.35rem;
+.start__preview {
+  margin: auto;
+  text-align: center;
+  padding: 30px 0 82px;
+  width: min(78%, 850px);
 }
-
-.start__legend {
-  display: block;
-  font-size: 0.8rem;
+.start__profile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 20px;
+  margin-bottom: 16px;
+  border: 1px solid #18584a55;
+  border-radius: 30px;
+  background: #fffef980;
+  box-shadow: 0 2px 5px #1639340d;
+  color: var(--accent);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 0.75rem;
 }
-
-.start__profiles,
-.start__stance {
-  margin: 0;
-  padding: 0;
-  border: none;
-  min-inline-size: 0;
+.start__profile:hover {
+  background: #fffef9aa;
 }
-
-.start__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.35rem;
+.start__profile:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
-
-.start__row {
-  margin: 0;
+.start__profile select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font:
+    15px system-ui,
+    sans-serif;
 }
-
-.start__label {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-  padding: 0.75rem 0.85rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  cursor: pointer;
-}
-
-.start__label:has(input:checked) {
-  border-color: var(--accent);
-}
-
-.start__label--disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.start__label input {
-  margin-top: 0.2rem;
-}
-
-.start__label-body {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.start__profile-name {
-  font-weight: 600;
-}
-
-.start__profile-meta {
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.start__stance-row {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.start__stance-btn {
-  padding: 0.65rem 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 999px;
-  font-weight: 600;
-}
-
-.start__stance-btn--active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
-}
-
-.start__tree {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.start__select {
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  padding: 0.65rem 0.85rem;
-}
-
 .start__cta {
-  justify-self: start;
+  composes: daybreak-action from global;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
   background: var(--accent);
-  color: var(--bg);
-  padding: 0.9rem 1.75rem;
+  color: white;
+  width: min(100%, 245px);
+  padding: 15px;
 }
-
-.start__error {
+.start__cta span {
+  font-size: 22px;
+  line-height: 1;
+}
+.start__settings {
+  composes: daybreak-panel from global;
+  margin: 0 auto;
+  width: min(100%, 720px);
+  display: flex;
+  gap: 32px;
+  padding: 20px 26px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.start__settings fieldset,
+.start__settings label {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  padding: 0.9rem 1.1rem;
-  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
-  border-radius: 0.6rem;
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  padding: 0;
+  border: 0;
+}
+.start__settings legend {
+  margin-bottom: 9px;
+  padding: 0;
+}
+.start__description {
+  margin: 16px auto 0;
+  color: var(--muted);
+  font-size: clamp(16px, 1.4vw, 18px);
+  text-wrap: balance;
+}
+.start__settings select {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 400;
+  border-radius: 12px;
+  text-overflow: ellipsis;
+  border: 1px solid #18584a55;
+  background: #fffef940;
+}
+.start__modes {
+  display: flex;
+  background: #aac9be;
+  box-shadow: inset 0 1px 3px #1639341a;
+  padding: 4px;
+  border-radius: 12px;
+}
+.start__modes button {
+  flex: 1;
+  background: transparent;
+  padding: 8px;
+  border-radius: 9px;
+}
+.start__modes button:hover {
+  background: #ffffff55;
+}
+.start__modes button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 5px #00271623;
+}
+@media (max-width: 740px) {
+  .start__preview {
+    width: 100%;
+    padding: 26px 0 142px;
+  }
+  .start__settings {
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 20px;
+  }
 }
